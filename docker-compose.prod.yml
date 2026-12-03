@@ -3,7 +3,6 @@
 # Requires in .env:  DOMAIN=carwash.example.com   (DNS A record must already point to the server)
 services:
   app:
-    ports: []                      # not exposed directly; Caddy fronts it
     expose: ["4000"]
     environment:
       CORS_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
@@ -13,6 +12,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on: [app]
+    networks: [default, edge]
     ports:
       - "80:80"
       - "443:443"
@@ -27,3 +27,8 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  edge:
+    external: true
+    name: edge

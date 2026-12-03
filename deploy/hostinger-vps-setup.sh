@@ -22,6 +22,7 @@ if [ ! -f .env ]; then
   sed -i "s|^CORS_ORIGIN=.*|CORS_ORIGIN=https://$DOMAIN|" .env
   read -rp "Load demo data? (y/N): " DEMO; [ "${DEMO,,}" = "y" ] || sed -i "s|^SEED_DEMO=.*|SEED_DEMO=false|" .env
 fi
+docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 echo; echo "Done. Open https://$(grep ^DOMAIN= .env | cut -d= -f2)"
 echo "Admin login: $(grep ^ADMIN_EMAIL= .env | cut -d= -f2) / $(grep ^ADMIN_PASSWORD= .env | cut -d= -f2)"

@@ -37,7 +37,8 @@ services:
     volumes:
       - uploads:/app/server/uploads
     ports:
-      - "${APP_PORT:-4000}:4000"
+      # Bound to the server itself only: the public reaches the app through Caddy (HTTPS), never directly on :4000.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-4000}:4000"
 
   # Nightly logical backup of the database (kept 14 days) into ./backups
   backup:
