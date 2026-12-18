@@ -10,6 +10,7 @@ import { authenticate, requireAdminPortal } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import signupRouter from './routes/signup.js';
 import billingRouter from './routes/billing.js';
+import onboardingRouter from './routes/onboarding.js';
 import platformRouter from './routes/platform.js';
 import { readOnlyGuard } from './middleware/readOnly.js';
 import compoundsRouter from './routes/compounds.js';
@@ -51,7 +52,8 @@ export function createApp() {
   // Everything below requires a valid session; admin-portal routes additionally require an admin-type user.
   const admin = express.Router();
   admin.use(authenticate, requireAdminPortal);
-  admin.use('/billing', billingRouter);   // always reachable, even when the subscription is inactive
+  admin.use('/billing', billingRouter);
+  admin.use('/onboarding', onboardingRouter);   // always reachable, even when the subscription is inactive
   admin.use(readOnlyGuard);               // SaaS: inactive subscription → reads only (402 on writes)
   admin.use('/dashboard', dashboardRouter);
   admin.use('/compounds', compoundsRouter);

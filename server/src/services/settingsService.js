@@ -7,6 +7,7 @@ export const SETTING_DEFAULTS = {
   payment: { method: 'instapay', instapayAddress: '', instapayName: '', instapayLink: '', instructions: '', instructionsAr: '' },
   bank: { bankName: '', accountName: '', accountNumber: '', iban: '', instructions: '' },
   // SMS provider. provider: none | smsmisr | generic
+  onboarding: { dismissed: false },
   email: { host: '', port: 587, secure: false, user: '', password: '', from: '', fromName: '', configured: false },
   sms: { provider: 'none', username: '', password: '', senderId: '', environment: 'live', apiUrl: '', apiKey: '', configured: false, defaultLang: 'ar', otpTemplate: '', otpApiUrl: '' },
   portal: { baseUrl: '', sessionDays: 30, linkValidDays: 30, selfRegistration: true, joinMaxPerHour: 5, contactPhone: '', contactWhatsapp: '' },

@@ -7,6 +7,7 @@ import { useI18n } from '../lib/i18n.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { fmtMoney, fmtNum, monthLabel, fmtDateTime } from '../lib/format.js';
 import { PageHeader, KpiCard, Loading, ErrorBox, Select, Input, Empty, StatusBadge } from '../components/ui.jsx';
+import GettingStarted from '../components/GettingStarted.jsx';
 
 const ENTITY_ROUTES = { subscription: '/subscriptions/', vehicle: '/vehicles/', owner: '/owners/', unit: '/units/', compound: '/compounds/', payment: '/payments?search=', registration_request: '/registration-requests' };
 const entityPath = (a) => { const r = ENTITY_ROUTES[a.entity_type]; if (!r) return null; if (a.entity_type === 'payment') return '/payments'; if (a.entity_type === 'registration_request') return r; return a.entity_id ? r + a.entity_id : null; };
@@ -35,6 +36,7 @@ export default function Dashboard() {
 
   return (
     <div className="fade-in">
+      <GettingStarted />
       <PageHeader title={t('dashboard.title')} subtitle={t('dashboard.subtitle')} actions={
         <div className="flex flex-wrap gap-2">
           <Select value={filters.compoundId} onChange={(e) => setFilters({ ...filters, compoundId: e.target.value })} className="w-48">

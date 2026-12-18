@@ -9,6 +9,7 @@ import Platform from './pages/Platform.jsx';
 import Billing from './pages/Billing.jsx';
 import Landing, { Terms } from './pages/Landing.jsx';
 import Signup from './pages/Signup.jsx';
+import Help from './pages/Help.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Register from './pages/Register.jsx';
 import Compounds from './pages/Compounds.jsx';
@@ -85,6 +86,7 @@ export default function App() {
         <Route path="staff" element={<Staff />} />
         <Route path="platform" element={<Platform />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="help" element={<Help />} />
         <Route path="sms" element={<SmsCenter />} />
         <Route path="reports" element={<Reports />} />
         <Route path="users" element={<UsersRoles />} />

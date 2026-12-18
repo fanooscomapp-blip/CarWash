@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, UserPlus, Inbox, Building2, Home, Users, Car, Layers, FileText, RefreshCw, CreditCard, Droplets, UserCog, MessageSquare, BarChart3, ShieldCheck, Settings, ScrollText, Bell, Globe, LogOut, Menu, X, Languages, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, UserPlus, Inbox, Building2, Home, Users, Car, Layers, FileText, RefreshCw, CreditCard, Droplets, UserCog, MessageSquare, BarChart3, ShieldCheck, Settings, ScrollText, Bell, Globe, BookOpen, LogOut, Menu, X, Languages, ChevronDown } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { api } from '../lib/api.js';
@@ -32,6 +32,7 @@ const NAV = [
     { to: '/users', icon: ShieldCheck, key: 'users', perm: 'users.manage' },
     { to: '/settings', icon: Settings, key: 'settings', perm: 'settings.manage' },
     { to: '/billing', icon: CreditCard, key: 'billing', perm: 'settings.manage', saas: true },
+    { to: '/help', icon: BookOpen, key: 'help', perm: 'dashboard.view' },
     { to: '/platform', icon: Globe, key: 'platform', platform: true },
     { to: '/audit', icon: ScrollText, key: 'audit', perm: 'audit.view' },
   ] },
