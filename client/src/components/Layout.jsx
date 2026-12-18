@@ -6,6 +6,7 @@ import { useI18n } from '../lib/i18n.jsx';
 import { api } from '../lib/api.js';
 import { fmtDateTime } from '../lib/format.js';
 import { SubscriptionBanner, BillingBlockModal, useSaasState } from './SaasShell.jsx';
+import { LogoMark } from './Logo.jsx';
 
 const NAV = [
   { group: 'management', items: [
@@ -43,7 +44,7 @@ function Sidebar({ onNavigate }) {
   return (
     <aside className="flex h-full w-64 flex-col bg-navy-900 text-white">
       <div className="flex items-center gap-3 px-5 py-5 border-b border-white/10">
-        <div className="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 shadow-inner"><Droplets size={20} /></div>
+        <LogoMark size={36} tone="white" />
         <div className="min-w-0"><p className="truncate text-sm font-semibold leading-tight">{company?.name || t('app.name')}</p><p className="text-[11px] text-slate-400">{t('app.name')}</p></div>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">

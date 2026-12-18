@@ -9,8 +9,13 @@ import { config } from '../lib/config.js';
 const { subscriptions, subscriptionReminders, owners, units, compounds } = schema;
 
 export async function portalBaseUrl(companyId) {
-  const portal = await getSetting(companyId, 'portal');
-  return (portal.baseUrl || config.publicUrl || config.corsOrigin.split(',')[0]).replace(/\/$/, '');
+  const portal = companyId ? await getSetting(companyId, 'portal') : {};
+  if (portal.baseUrl) return portal.baseUrl.replace(/\/$/, '');
+  // SaaS companies (and platform mail) live on the platform domain; self-hosted installs on PUBLIC_URL
+  const { getPlatformSetting, companyState } = await import('./saasService.js');
+  const saas = companyId ? (await companyState(companyId)).saas : true;
+  const platform = saas ? await getPlatformSetting('platform') : {};
+  return (platform.baseUrl || config.publicUrl || config.corsOrigin.split(',')[0]).replace(/\/$/, '');
 }
 
 // Returns a valid renewal link for the subscription, minting/rotating the token when missing or expired.

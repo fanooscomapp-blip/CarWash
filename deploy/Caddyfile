@@ -1,4 +1,4 @@
-{$DOMAIN} {
+{$DOMAIN}, {$PLATFORM_DOMAIN:talentlinkservice.com}, www.{$PLATFORM_DOMAIN:talentlinkservice.com} {
 	encode zstd gzip
 	reverse_proxy app:4000
 	request_body {

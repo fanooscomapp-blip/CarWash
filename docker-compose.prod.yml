@@ -7,6 +7,7 @@ services:
     environment:
       CORS_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
       PUBLIC_URL: https://${DOMAIN}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-talentlinkservice.com}   # SaaS landing/signup domain (also served by Caddy)
 
   caddy:
     image: caddy:2-alpine
@@ -19,6 +20,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-talentlinkservice.com}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

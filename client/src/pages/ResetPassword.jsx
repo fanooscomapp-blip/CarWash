@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Droplets, KeyRound } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
+import Logo from '../components/Logo.jsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
@@ -29,7 +30,7 @@ export default function ResetPassword() {
   return (
     <div className="min-h-full flex items-center justify-center p-6 bg-slate-50">
       <div className="w-full max-w-sm card p-6">
-        <div className="flex items-center gap-2 text-navy-900 mb-6"><Droplets size={22} /><span className="font-semibold">{t('app.name')}</span></div>
+        <div className="mb-6"><Logo size={34} /></div>
         <h1 className="text-xl font-semibold text-navy-900 flex items-center gap-2"><KeyRound size={18} />{t('auth.resetTitle')}</h1>
         {check.loading ? <div className="py-8 flex justify-center"><Spinner /></div> : !check.valid ? (
           <div className="mt-4 space-y-4">

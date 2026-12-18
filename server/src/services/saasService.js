@@ -16,7 +16,7 @@ const rows = (r) => r.rows || r;
 // ───────────────────────── Platform settings ─────────────────────────
 export const PLATFORM_DEFAULTS = {
   platform: {
-    name: 'Car Wash Cloud', nameAr: 'كار ووش كلاود', supportEmail: '', supportPhone: '', supportWhatsapp: '',
+    name: 'TalentLink Service', nameAr: 'تالنت لينك سيرفس', baseUrl: '', supportEmail: '', supportPhone: '', supportWhatsapp: '',
     signupEnabled: true, trialDays: 14, trialPlanId: null, trialSms: 30, currency: 'EGP',
     graceDays: 7,          // past_due → suspended after this many days
     lowSmsPercent: 20,     // low-balance alert threshold (% of monthly plan credits, min 10 credits)

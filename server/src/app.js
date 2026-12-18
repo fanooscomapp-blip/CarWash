@@ -38,7 +38,14 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'same-site' } }));
-  app.use(cors({ origin: config.corsOrigin.split(','), credentials: true }));
+  // Allowed origins: CORS_ORIGIN list + the platform domain (PLATFORM_DOMAIN) + same-origin requests (the SPA is served by this server)
+  const allowed = new Set([...config.corsOrigin.split(','), ...(process.env.PLATFORM_DOMAIN ? [`https://${process.env.PLATFORM_DOMAIN}`, `https://www.${process.env.PLATFORM_DOMAIN}`] : [])].map((s) => s.trim()).filter(Boolean));
+  app.use(cors({ credentials: true, origin: (origin, cb) => cb(null, !origin || allowed.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) }));
+  app.use((req, _res, next) => { // same-site: the page was served by us → allow its origin too
+    const o = req.headers.origin; const host = req.headers['x-forwarded-host'] || req.headers.host;
+    if (o && host && o.replace(/^https?:\/\//, '') === host) allowed.add(o);
+    next();
+  });
   app.use(express.json({ limit: '2mb' }));
   if (config.env !== 'test') app.use(morgan(config.env === 'production' ? 'combined' : 'dev'));
 

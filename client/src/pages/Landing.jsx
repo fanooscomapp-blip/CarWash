@@ -1,12 +1,13 @@
 // Public landing page: what the product does, how it works, plans, start free trial. Deliberately simple.
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Droplets, Languages, Car, Smartphone, MessageSquare, Check, ArrowRight, Phone, Mail } from 'lucide-react';
+import { Languages, Car, Smartphone, MessageSquare, Check, ArrowRight, Phone, Mail } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { fmtMoney, fmtNum } from '../lib/format.js';
 import FlowDemo from '../components/FlowDemo.jsx';
+import Logo from '../components/Logo.jsx';
 
 export function useLanding() {
   const [data, setData] = useState(null);
@@ -20,7 +21,7 @@ export function PublicHeader({ data }) {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5 text-navy-900"><span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><Droplets size={20} /></span><span className="font-semibold">{name}</span></Link>
+        <Link to="/" className="flex items-center"><Logo size={36} /></Link>
         <nav className="flex items-center gap-2 sm:gap-4 text-sm">
           <a href="/#pricing" className="hidden sm:inline text-slate-600 hover:text-navy-900">{t('landing.pricing')}</a>
           <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="inline-flex items-center gap-1 text-slate-600 hover:text-navy-900"><Languages size={16} />{lang === 'ar' ? 'English' : 'العربية'}</button>
@@ -47,6 +48,7 @@ export default function Landing() {
       {/* Hero — one message, one button */}
       <section className="bg-navy-900 text-white">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 py-20 sm:py-28 text-center">
+          <div className="flex justify-center mb-8"><Logo size={56} tone="white" /></div>
           <h1 className="text-3xl sm:text-5xl font-bold leading-tight">{t('landing.heroTitle')}</h1>
           <p className="mt-5 text-lg text-slate-300">{t('landing.heroText')}</p>
           {canSignup && <Link to="/signup" className="btn-primary bg-brand-600 hover:bg-brand-500 mt-8 text-base px-7 py-3.5">{t('landing.startTrialDays', { days })}<ArrowRight size={18} className="rtl:rotate-180" /></Link>}
@@ -95,7 +97,7 @@ export default function Landing() {
 
       <footer className="border-t border-slate-200">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-          <span>© {new Date().getFullYear()} {name}</span>
+          <span className="inline-flex items-center gap-2"><Logo size={22} showText={false} />© {new Date().getFullYear()} {name}</span>
           <div className="flex flex-wrap items-center gap-4">
             {p.supportPhone && <a href={`tel:${p.supportPhone}`} className="inline-flex items-center gap-1"><Phone size={14} />{p.supportPhone}</a>}
             {p.supportWhatsapp && <a href={`https://wa.me/${String(p.supportWhatsapp).replace(/\D/g, '').replace(/^0/, '20')}`} className="inline-flex items-center gap-1" target="_blank" rel="noreferrer">WhatsApp</a>}

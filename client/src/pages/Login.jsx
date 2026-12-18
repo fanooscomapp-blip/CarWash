@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Droplets, Languages, ArrowLeft } from 'lucide-react';
+import { Languages, ArrowLeft } from 'lucide-react';
+import Logo from '../components/Logo.jsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
@@ -39,7 +40,7 @@ export default function Login() {
       <div className="hidden lg:flex flex-col justify-between bg-navy-900 text-white p-12 relative overflow-hidden">
         <div className="absolute -top-24 -end-24 h-96 w-96 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-brand-500/20 blur-3xl" />
-        <div className="relative flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-600"><Droplets size={24} /></div><span className="text-lg font-semibold">{t('app.name')}</span></div>
+        <div className="relative"><Logo size={48} tone="white" /></div>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-semibold leading-tight">{t('app.tagline')}</h2>
           <p className="mt-4 text-slate-300 text-sm leading-relaxed">Compounds · Units · Vehicles · Subscriptions · Renewals · Payments · Washing operations · Staff · SMS · QR</p>
@@ -49,7 +50,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-between mb-8">
-            <div className="lg:hidden flex items-center gap-2 text-navy-900"><Droplets size={22} /><span className="font-semibold">{t('app.name')}</span></div>
+            <div className="lg:hidden flex items-center"><Logo size={34} /></div>
             <button onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} className="btn-ghost btn-sm ms-auto"><Languages size={15} />{lang === 'en' ? 'العربية' : 'English'}</button>
           </div>
           <h1 className="text-2xl font-semibold text-navy-900">{t('auth.welcome')}</h1>

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Navigate, useLocation } from 'react-router-dom';
-import { Home, Car, CalendarDays, Receipt, LogOut, Languages, Droplets } from 'lucide-react';
+import { Home, Car, CalendarDays, Receipt, LogOut, Languages } from 'lucide-react';
+import { LogoMark } from '../components/Logo.jsx';
 import { usePortal } from './portalLib.jsx';
 
 export function PortalShell({ children, title, back }) {
@@ -8,7 +9,7 @@ export function PortalShell({ children, title, back }) {
     <div className="min-h-full bg-slate-50 flex flex-col" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <header className="sticky top-0 z-20 bg-navy-900 text-white">
         <div className="mx-auto max-w-xl px-4 h-14 flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600"><Droplets size={18} /></span>
+          <LogoMark size={32} tone="white" />
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold leading-tight">{lang === 'ar' && company?.nameAr ? company.nameAr : company?.name || t('brand')}</p><p className="text-[11px] text-slate-300">{t('brand')}</p></div>
           <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="rounded-md px-2 py-1 text-xs hover:bg-white/10 flex items-center gap-1"><Languages size={14} />{t('lang')}</button>
           {loggedIn && <button onClick={logout} className="rounded-md p-1.5 hover:bg-white/10" title={t('logout')}><LogOut size={16} /></button>}
