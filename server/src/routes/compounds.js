@@ -113,7 +113,7 @@ router.delete('/:id', requirePermission('compounds.manage'), wrap(async (req, re
     { table: 'subscriptions', column: 'compound_id', label: 'subscription(s)' },
     { table: 'washing_tasks', column: 'compound_id', label: 'washing task(s)' },
     { table: 'registration_requests', column: 'compound_id', label: 'registration request(s)' }
-  ]);
+  ], req.companyId);
   const row = await deleteRow('compounds', req.params.id, req.companyId);
   await audit(req, { action: 'compound.delete', entityType: 'compound', entityId: row.id });
   res.json({ ok: true });

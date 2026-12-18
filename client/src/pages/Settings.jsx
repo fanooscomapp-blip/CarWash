@@ -48,6 +48,12 @@ export default function SettingsPage() {
         <Field label={t('settings.currency')}><Input value={company.currency} onChange={(e) => setCompanyForm({ ...company, currency: e.target.value.toUpperCase() })} /></Field>
         <Field label={t('settings.timezone')}><Select value={company.timezone} onChange={(e) => setCompanyForm({ ...company, timezone: e.target.value })}>{TIMEZONES.map((z) => <option key={z}>{z}</option>)}</Select></Field>
         <Field label={t('settings.language')}><Select value={company.language} onChange={(e) => setCompanyForm({ ...company, language: e.target.value })}><option value="en">English</option><option value="ar">العربية</option></Select></Field>
+        <Field label={t('settings.companyCode')} hint={t('settings.companyCodeHint')}><Input dir="ltr" className="font-mono uppercase" value={company.code || ''} onChange={(e) => setCompanyForm({ ...company, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20) })} /></Field>
+        <div className="sm:col-span-2 rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm space-y-1.5">
+          <p className="font-semibold text-slate-700">{t('settings.publicLinks')}</p>
+          {[['staffAppLink', `/s/${company.code || ''}`], ['joinLink', `/p/join/${company.code || ''}`], ['ownerLoginLink', `/p/login?co=${company.code || ''}`]].map(([k, path]) => { const url = `${window.location.origin}${path}`; return (
+            <div key={k} className="flex flex-wrap items-center gap-2"><span className="text-slate-500 w-40">{t(`settings.${k}`)}</span><code dir="ltr" className="text-xs bg-white border border-slate-200 rounded px-2 py-1 select-all">{url}</code><button type="button" className="btn-ghost text-xs" onClick={() => { navigator.clipboard?.writeText(url); toast(t('common.copied')); }}>{t('common.copy')}</button></div>); })}
+        </div>
         <Field label={t('settings.dateFormat')}><Select value={company.dateFormat} onChange={(e) => setCompanyForm({ ...company, dateFormat: e.target.value })}>{['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'].map((f) => <option key={f}>{f}</option>)}</Select></Field>
       </Section>
 

@@ -14,6 +14,7 @@ export default function PortalApp() {
         <Route path="renew/:token" element={<RenewPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="join" element={<JoinPage />} />
+        <Route path="join/:code" element={<JoinPage />} />
         <Route path="join/status/:token" element={<JoinStatusPage />} />
         <Route element={<RequireOwner><PortalShell /></RequireOwner>}>
           <Route path="home" element={<HomePage />} />

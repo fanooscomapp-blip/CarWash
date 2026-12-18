@@ -1,0 +1,52 @@
+// SaaS self-signup: creates a company (free trial) with its first Super Admin and signs them in.
+import { Router } from 'express';
+import { z } from 'zod';
+import { sql, eq } from 'drizzle-orm';
+import rateLimit from 'express-rate-limit';
+import { db, schema } from '../db/index.js';
+import { wrap, validationFailed, AppError } from '../lib/errors.js';
+import { signToken } from '../middleware/auth.js';
+import { provisionCompany } from '../db/seed.js';
+import { getSetting } from '../services/settingsService.js';
+import { normalizeMobile } from '../lib/mobile.js';
+
+const router = Router();
+const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
+
+const schemaBody = z.object({
+  companyName: z.string().min(2).max(200), companyNameAr: z.string().max(200).optional().nullable(),
+  code: z.string().regex(/^[A-Za-z0-9]{3,20}$/, 'Company code: 3–20 letters or digits'),
+  adminName: z.string().min(2).max(200), email: z.string().email(), password: z.string().min(8).max(200),
+  mobile: z.string().min(6).max(30).optional().nullable(), language: z.enum(['ar', 'en']).optional().default('ar'),
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms' }) }),
+});
+
+// Is the code free? (live validation in the form)
+router.get('/code-available', wrap(async (req, res) => {
+  const code = String(req.query.code || '').toUpperCase();
+  if (!/^[A-Z0-9]{3,20}$/.test(code)) return res.json({ available: false, reason: 'format' });
+  const taken = await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` });
+  res.json({ available: !taken });
+}));
+
+router.post('/', limiter, wrap(async (req, res) => {
+  const body = schemaBody.parse(req.body);
+  const platform = await getSetting(null, 'platform').catch(() => ({}));
+  if (platform?.signupEnabled === false) throw new AppError(403, 'SIGNUP_DISABLED', 'Sign-up is currently closed');
+  const code = body.code.toUpperCase();
+  if (await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` })) throw validationFailed('This company code is already taken', { field: 'code' });
+  if (await db.query.users.findFirst({ where: eq(schema.users.email, body.email.toLowerCase()) })) throw validationFailed('An account with this email already exists', { field: 'email' });
+  const { company, admin } = await provisionCompany({
+    name: body.companyName, nameAr: body.companyNameAr, code, language: body.language,
+    adminName: body.adminName, adminEmail: body.email, adminPassword: body.password, adminMobile: body.mobile ? normalizeMobile(body.mobile) : null,
+  }, 'company.signup');
+  await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
+  const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });
+  res.status(201).json({
+    token: signToken(user),
+    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, role: user.role.name, permissions: user.role.permissions, compoundIds: [] },
+    company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
+  });
+}));
+
+export default router;

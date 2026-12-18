@@ -131,7 +131,7 @@ router.delete('/:id', requirePermission('vehicles.manage'), wrap(async (req, res
   await assertDeletable('vehicle', req.params.id, [
     { table: 'subscription_vehicles', column: 'vehicle_id', label: 'subscription link(s)' },
     { table: 'washing_tasks', column: 'vehicle_id', label: 'washing task(s)' }
-  ]);
+  ], req.companyId);
   const row = await deleteRow('vehicles', req.params.id, req.companyId);
   await audit(req, { action: 'vehicle.delete', entityType: 'vehicle', entityId: row.id });
   res.json({ ok: true });

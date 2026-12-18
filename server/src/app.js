@@ -8,6 +8,7 @@ import { config } from './lib/config.js';
 import { errorHandler, notFound } from './lib/errors.js';
 import { authenticate, requireAdminPortal } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
+import signupRouter from './routes/signup.js';
 import compoundsRouter from './routes/compounds.js';
 import ownersRouter from './routes/owners.js';
 import unitsRouter from './routes/units.js';
@@ -39,6 +40,7 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use('/api/auth', authRouter);
+  app.use('/api/signup', signupRouter);  // SaaS: create a company + first admin (free trial)
   app.use('/api/portal/join', joinRouter); // public self-registration (no login)
   app.use('/api/portal', portalRouter);   // owner portal: link tokens + OTP sessions (no admin JWT)
   app.use('/api/s', staffAppRouter);      // staff app: employee code + PIN

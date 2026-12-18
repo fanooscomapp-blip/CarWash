@@ -129,7 +129,7 @@ router.delete('/:id', requirePermission('users.manage'), wrap(async (req, res) =
     { table: 'washing_tasks', column: 'assigned_to', label: 'washing task(s)' },
     { table: 'washing_operations', column: 'staff_id', label: 'wash record(s)' },
     { table: 'audit_logs', column: 'user_id', label: 'audit log entries (deactivate this user instead)' }
-  ]);
+  ], req.companyId);
   const row = await deleteRow('users', req.params.id, req.companyId);
   await audit(req, { action: 'user.delete', entityType: 'user', entityId: row.id });
   res.json({ ok: true });

@@ -127,7 +127,7 @@ router.delete('/:id', requirePermission('payments.approve', 'units.manage'), wra
   if (r.status === 'approved') throw badRequest('Approved requests are kept for history');
   await assertDeletable('registration_request', req.params.id, [
     
-  ]);
+  ], req.companyId);
   const row = await deleteRow('registration_requests', req.params.id, req.companyId);
   await audit(req, { action: 'registration_request.delete', entityType: 'registration_request', entityId: row.id });
   res.json({ ok: true });

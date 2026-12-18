@@ -11,6 +11,7 @@ import rateLimit from 'express-rate-limit';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { wrap, notFound, validationFailed, conflict, AppError } from '../lib/errors.js';
+import { requireCompanyByCode, soleCompany } from '../lib/tenant.js';
 import { getSetting } from '../services/settingsService.js';
 import { normalizeMobile, mobileCandidates } from '../lib/mobile.js';
 import { makeUploader, storageKey } from '../lib/uploads.js';
@@ -31,15 +32,15 @@ const normalizePlate = (s) => s.trim().toUpperCase().replace(/\s+/g, ' ');
 
 // Everything the join page needs in one call: compounds, plans with prices per compound, payment details, catalog
 router.get('/config', wrap(async (req, res) => {
-  const company = await db.query.companies.findFirst({});
-  if (!company) throw notFound('Company');
+  const company = req.query.code ? await requireCompanyByCode(req.query.code) : await soleCompany();
+  if (!company) throw new AppError(404, 'COMPANY_REQUIRED', 'Open the registration link your car-wash company gave you');
   const portal = await getSetting(company.id, 'portal');
   if (!portal.selfRegistration) throw new AppError(403, 'JOIN_DISABLED', 'Self-registration is currently closed');
   const cps = await db.select({ id: compounds.id, name: compounds.name, code: compounds.code }).from(compounds).where(and(eq(compounds.companyId, company.id), eq(compounds.status, 'active'))).orderBy(compounds.name);
   const plans = await db.query.subscriptionPlans.findMany({ where: and(eq(subscriptionPlans.companyId, company.id), eq(subscriptionPlans.isActive, true)), with: { prices: true }, orderBy: [subscriptionPlans.durationDays] });
   const payment = await getSetting(company.id, 'payment');
   res.json({
-    company: { name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, contactPhone: portal.contactPhone || '', contactWhatsapp: portal.contactWhatsapp || '' },
+    company: { code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, contactPhone: portal.contactPhone || '', contactWhatsapp: portal.contactWhatsapp || '' },
     compounds: cps,
     plans: plans.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, planType: p.planType, durationDays: p.durationDays, maxWashes: p.maxWashes, maxFrequencyPerWeek: p.maxFrequencyPerWeek, allowedDays: p.allowedDays, scope: p.scope, maxVehicles: p.maxVehicles, compoundIds: p.compoundIds || [], price: Number(p.price), overrides: p.prices.map((o) => ({ compoundId: o.compoundId, vehicleType: o.vehicleType, price: Number(o.price) })) })),
     payment: { method: payment.method, instapayAddress: payment.instapayAddress, instapayName: payment.instapayName, instapayLink: payment.instapayLink, instructions: payment.instructions, instructionsAr: payment.instructionsAr },
@@ -85,7 +86,7 @@ router.post('/', limiter, receiptUpload.single('receipt'), wrap(async (req, res)
     const pending = await db.query.registrationRequests.findFirst({ where: and(eq(registrationRequests.companyId, companyId), inArray(registrationRequests.mobile, mobileCandidates(body.mobile)), eq(registrationRequests.status, 'pending')) });
     if (pending) throw conflict(`You already have a pending request (${pending.requestCode}). We will contact you once it is reviewed.`, { requestCode: pending.requestCode, statusToken: pending.statusToken });
 
-    const { price } = await resolvePlanPrice(plan.id, compound.id, body.vehicles[0].vehicleType);
+    const { price } = await resolvePlanPrice(plan.id, compound.id, body.vehicles[0].vehicleType, undefined, companyId);
     const receiptPath = await storeUpload(req.file.path, storageKey('receipts', req.file), req.file.mimetype);
     const requestCode = await nextCode(companyId, 'joinreq', 'REG');
     const statusToken = crypto.randomBytes(18).toString('base64url');

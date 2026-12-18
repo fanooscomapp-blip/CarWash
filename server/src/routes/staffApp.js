@@ -17,6 +17,7 @@ import { audit } from '../lib/audit.js';
 import { today, addDays, nextCode, businessToday } from '../lib/util.js';
 import { makeUploader, storageKey } from '../lib/uploads.js';
 import { storeUpload, sendStored } from '../lib/storage.js';
+import { companyByCode } from '../lib/tenant.js';
 import { getSetting } from '../services/settingsService.js';
 import { sendSms } from '../services/smsService.js';
 import { notifyAdmins } from '../services/notificationService.js';
@@ -41,8 +42,11 @@ const cleanup = (files) => (files || []).forEach((f) => fs.unlink(f.path, () => 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts, try again later' } } });
 
 router.post('/login', loginLimiter, wrap(async (req, res) => {
-  const { employeeCode, pin } = z.object({ employeeCode: z.string().min(1).max(40), pin: z.string().regex(/^\d{4,6}$/) }).parse(req.body);
-  const candidates = await db.query.users.findMany({ where: and(sql`lower(${users.employeeCode}) = ${employeeCode.trim().toLowerCase()}`, eq(users.userType, 'staff'), eq(users.isActive, true)) });
+  const { employeeCode, pin, companyCode } = z.object({ employeeCode: z.string().min(1).max(40), pin: z.string().regex(/^\d{4,6}$/), companyCode: z.string().max(20).optional() }).parse(req.body);
+  // With a company code (link /s/CODE) only that company's staff are considered; without it (single-tenant installs) any
+  const company = companyCode ? await companyByCode(companyCode) : null;
+  if (companyCode && !company) throw unauthorized('Unknown company code');
+  const candidates = await db.query.users.findMany({ where: and(sql`lower(${users.employeeCode}) = ${employeeCode.trim().toLowerCase()}`, eq(users.userType, 'staff'), eq(users.isActive, true), company ? eq(users.companyId, company.id) : undefined) });
   let user = null;
   for (const c of candidates) if (c.pinHash && (await bcrypt.compare(pin, c.pinHash))) { user = c; break; }
   if (!user) throw unauthorized('Wrong employee code or PIN');
@@ -60,7 +64,7 @@ router.get('/me', wrap(async (req, res) => {
   const [outcomes, photos, assignment, general] = await Promise.all([getSetting(req.companyId, 'outcomes'), getSetting(req.companyId, 'photos'), getSetting(req.companyId, 'assignment'), getSetting(req.companyId, 'general')]);
   const d0 = businessToday(general.dayStartHour);
   const cps = rows(await db.execute(sql`SELECT c.id, c.name FROM staff_compounds sc JOIN compounds c ON c.id = sc.compound_id WHERE sc.user_id = ${req.user.id} ORDER BY c.name`));
-  res.json({ user: { id: req.user.id, name: req.user.name }, company: { name: company.name, nameAr: company.nameAr, language: company.language }, compounds: cps, outcomes, photos: { minBefore: photos.minBeforePhotos, minAfter: photos.minAfterPhotos, maxMb: photos.maxPhotoSizeMb }, pool: assignment.publishUnassignedToPool !== false, today: d0, tomorrow: addDays(d0, 1), dayStartHour: general.dayStartHour });
+  res.json({ user: { id: req.user.id, name: req.user.name }, company: { code: company.code, name: company.name, nameAr: company.nameAr, language: company.language }, compounds: cps, outcomes, photos: { minBefore: photos.minBeforePhotos, minAfter: photos.minAfterPhotos, maxMb: photos.maxPhotoSizeMb }, pool: assignment.publishUnassignedToPool !== false, today: d0, tomorrow: addDays(d0, 1), dayStartHour: general.dayStartHour });
 }));
 
 const taskSelect = (where) => sql`

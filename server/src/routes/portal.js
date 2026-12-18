@@ -13,6 +13,7 @@ import rateLimit from 'express-rate-limit';
 import { and, eq, sql, desc, gt, inArray } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { wrap, notFound, badRequest, unauthorized, validationFailed, conflict, AppError } from '../lib/errors.js';
+import { companyByCode, soleCompany } from '../lib/tenant.js';
 import { getSetting } from '../services/settingsService.js';
 import { sendSms } from '../services/smsService.js';
 import { normalizeMobile, mobileCandidates } from '../lib/mobile.js';
@@ -30,15 +31,29 @@ const limiter = (limit, windowMin) => rateLimit({ windowMs: windowMin * 60 * 100
 
 const publicCompany = async (companyId) => {
   const c = await db.query.companies.findFirst({ where: eq(companies.id, companyId) });
-  return c ? { id: c.id, name: c.name, nameAr: c.nameAr, currency: c.currency, language: c.language } : null;
+  if (!c) return null;
+  const portal = await getSetting(c.id, 'portal');
+  return { id: c.id, code: c.code, name: c.name, nameAr: c.nameAr, currency: c.currency, language: c.language, contactPhone: portal.contactPhone || '', contactWhatsapp: portal.contactWhatsapp || '' };
 };
+// The owner records (one per company) behind a mobile number that actually have an active car
+async function ownersForMobile(m, companyId) {
+  const rows = await db.query.owners.findMany({ where: and(inArray(owners.mobile, mobileCandidates(m)), companyId ? eq(owners.companyId, companyId) : undefined) });
+  const out = [];
+  for (const o of rows) {
+    const hasCar = await db.query.vehicles.findFirst({ where: and(eq(vehicles.ownerId, o.id), eq(vehicles.status, 'active')) });
+    if (hasCar) out.push(o);
+  }
+  return out;
+}
 const fmtPlan = (p, lang) => ({ id: p.id, name: p.name, nameAr: p.nameAr, planType: p.planType, durationDays: p.durationDays, maxWashes: p.maxWashes, allowedDays: p.allowedDays, maxFrequencyPerWeek: p.maxFrequencyPerWeek, scope: p.scope, maxVehicles: p.maxVehicles, description: p.description });
 
 // ───────────────────────── Public config ─────────────────────────
-router.get('/config', wrap(async (_req, res) => {
-  const c = await db.query.companies.findFirst({});
+// Branding for pages shown before login. With ?code= it is that company's; otherwise the sole company of a single-tenant
+// install; on a multi-company (SaaS) install without a code it is the neutral platform branding.
+router.get('/config', wrap(async (req, res) => {
+  const c = req.query.code ? await companyByCode(req.query.code) : await soleCompany();
   const portal = c ? await getSetting(c.id, 'portal') : {};
-  res.json(c ? { name: c.name, nameAr: c.nameAr, currency: c.currency, language: c.language, contactPhone: portal.contactPhone || '', contactWhatsapp: portal.contactWhatsapp || '' } : {});
+  res.json(c ? { code: c.code, name: c.name, nameAr: c.nameAr, currency: c.currency, language: c.language, contactPhone: portal.contactPhone || '', contactWhatsapp: portal.contactWhatsapp || '' } : { platform: true });
 }));
 
 // ───────────────────────── 1. Renewal by secure link ─────────────────────────
@@ -137,14 +152,18 @@ router.post('/renew/:token', limiter(20, 60), receiptUpload.single('receipt'), w
 
 // ───────────────────────── 2. OTP login ─────────────────────────
 router.post('/otp/request', limiter(10, 15), wrap(async (req, res) => {
-  const { mobile } = z.object({ mobile: z.string().min(6) }).parse(req.body);
+  const { mobile, companyId } = z.object({ mobile: z.string().min(6), companyId: z.string().uuid().optional() }).parse(req.body);
   const m = normalizeMobile(mobile);
-  const owner = await db.query.owners.findFirst({ where: inArray(owners.mobile, mobileCandidates(m)) });
-  // Same response whether or not the number exists (no enumeration)
-  if (!owner) return res.json({ ok: true, expiresInMinutes: 5 });
-  // Only owners who actually have a car in the system get a code (no SMS credit spent on strangers)
-  const hasCar = await db.query.vehicles.findFirst({ where: and(eq(vehicles.ownerId, owner.id), eq(vehicles.status, 'active')) });
-  if (!hasCar) return res.json({ ok: true, expiresInMinutes: 5 });
+  // Only owners who actually have a car in the system get a code (no SMS credit spent on strangers);
+  // same response whether or not the number exists (no enumeration)
+  const matches = await ownersForMobile(m, companyId);
+  if (matches.length === 0) return res.json({ ok: true, expiresInMinutes: 5 });
+  if (matches.length > 1) {
+    // One mobile registered with several car-wash companies (SaaS): let the owner pick before any SMS is sent
+    const list = await Promise.all(matches.map(async (o) => { const c = await db.query.companies.findFirst({ where: eq(companies.id, o.companyId) }); return { id: c.id, name: c.name, nameAr: c.nameAr }; }));
+    return res.json({ ok: true, choose: list });
+  }
+  const owner = matches[0];
   const otp = await getSetting(owner.companyId, 'otp');
   const sentToday = await db.$count(otpCodes, and(eq(otpCodes.ownerId, owner.id), gt(otpCodes.createdAt, new Date(Date.now() - 24 * 3600 * 1000))));
   if (sentToday >= (otp.maxPerDay || 5)) throw new AppError(429, 'OTP_LIMIT', 'Daily code limit reached, try again tomorrow');
@@ -154,12 +173,13 @@ router.post('/otp/request', limiter(10, 15), wrap(async (req, res) => {
   await db.insert(otpCodes).values({ companyId: owner.companyId, ownerId: owner.id, mobile: owner.mobile, codeHash: await bcrypt.hash(code, 8), expiresAt: new Date(Date.now() + otp.expiryMinutes * 60000) });
   const log = await sendSms(owner.companyId, { to: owner.mobile, ownerId: owner.id, templateKey: 'otp', vars: { Code: code, Minutes: otp.expiryMinutes } });
   await systemAudit(owner.companyId, { action: 'portal.otp_requested', entityType: 'owner', entityId: owner.id, after: { smsStatus: log.status } });
-  res.json({ ok: true, expiresInMinutes: otp.expiryMinutes, delivery: log.status });
+  res.json({ ok: true, expiresInMinutes: otp.expiryMinutes, delivery: log.status, companyId: owner.companyId });
 }));
 
 router.post('/otp/verify', limiter(20, 15), wrap(async (req, res) => {
-  const { mobile, code } = z.object({ mobile: z.string().min(6), code: z.string().min(4).max(8) }).parse(req.body);
-  const owner = await db.query.owners.findFirst({ where: inArray(owners.mobile, mobileCandidates(normalizeMobile(mobile))) });
+  const { mobile, code, companyId } = z.object({ mobile: z.string().min(6), code: z.string().min(4).max(8), companyId: z.string().uuid().optional() }).parse(req.body);
+  const matches = await ownersForMobile(normalizeMobile(mobile), companyId);
+  const owner = matches.length === 1 ? matches[0] : null;
   if (!owner) throw unauthorized('Invalid code');
   const otp = await getSetting(owner.companyId, 'otp');
   const rec = await db.query.otpCodes.findFirst({ where: and(eq(otpCodes.ownerId, owner.id), sql`${otpCodes.usedAt} IS NULL`, gt(otpCodes.expiresAt, new Date())), orderBy: [desc(otpCodes.createdAt)] });

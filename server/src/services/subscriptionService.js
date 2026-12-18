@@ -48,8 +48,8 @@ export function planAllowsCompound(plan, compoundId) {
   return ids.length === 0 || !compoundId || ids.includes(compoundId);
 }
 
-export async function resolvePlanPrice(planId, compoundId, vehicleType, tx = db) {
-  const plan = await tx.query.subscriptionPlans.findFirst({ where: eq(subscriptionPlans.id, planId), with: { prices: true } });
+export async function resolvePlanPrice(planId, compoundId, vehicleType, tx = db, companyId = null) {
+  const plan = await tx.query.subscriptionPlans.findFirst({ where: and(eq(subscriptionPlans.id, planId), companyId ? eq(subscriptionPlans.companyId, companyId) : undefined), with: { prices: true } });
   if (!plan) throw notFound('Subscription plan');
   const overrides = plan.prices || [];
   const pick =
@@ -100,7 +100,7 @@ export async function createSubscription(req, input, tx) {
 
     const vehicleRows = await assertVehiclesEligible(companyId, input.vehicleIds, unit.id, t);
     const vehicleType = vehicleRows[0].vehicleType;
-    const { plan, price: resolvedPrice } = await resolvePlanPrice(input.planId, unit.compoundId, vehicleType, t);
+    const { plan, price: resolvedPrice } = await resolvePlanPrice(input.planId, unit.compoundId, vehicleType, t, companyId);
     if (!planAllowsCompound(plan, unit.compoundId)) throw validationFailed('This plan is not offered in the selected compound');
     if (!plan.isActive) throw validationFailed('Subscription plan is inactive');
     if (plan.scope === 'per_vehicle' && vehicleRows.length > 1) throw validationFailed('This plan covers a single vehicle');
@@ -172,7 +172,8 @@ export async function renewSubscription(req, previousId, input) {
     const startDate = input.startDate || (prev.endDate >= today() ? addDays(prev.endDate, 1) : today());
     const vehicleIds = input.vehicleIds?.length ? input.vehicleIds : prev.vehicles.map((v) => v.vehicleId);
     const planId = input.planId || prev.planId;
-    const plan = await t.query.subscriptionPlans.findFirst({ where: eq(subscriptionPlans.id, planId) });
+    const plan = await t.query.subscriptionPlans.findFirst({ where: and(eq(subscriptionPlans.id, planId), eq(subscriptionPlans.companyId, req.companyId)) });
+    if (!plan) throw notFound('Subscription plan');
     const base = { unitId: prev.unitId, compoundId: prev.compoundId, planId, startDate, durationDays: input.durationDays, washesAllowed: input.washesAllowed, allowedDays: input.allowedDays, price: input.price, discount: input.discount, paymentMethod: input.paymentMethod, paymentStatus: input.paymentStatus, notes: input.notes };
     // Switching a multi-car subscription to a per-car plan → one new subscription per car (the first one is the renewal)
     const split = plan?.scope === 'per_vehicle' && vehicleIds.length > 1;

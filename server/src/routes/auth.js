@@ -31,7 +31,7 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   res.json({
     token: remember ? jwt.sign({ sub: user.id, cid: user.companyId, type: user.userType }, config.jwtSecret, { expiresIn: '30d' }) : signToken(user),
     user: { id: user.id, name: user.name, email: user.email, userType: user.userType, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
-    company: { id: company.id, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
+    company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
 }));
 
@@ -115,7 +115,7 @@ router.post('/reset', resetLimiter, wrap(async (req, res) => {
   res.json({
     ok: true, token: signToken(user),
     user: { id: user.id, name: user.name, email: user.email, userType: user.userType, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
-    company: { id: company.id, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
+    company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
 }));
 

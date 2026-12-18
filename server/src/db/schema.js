@@ -12,6 +12,7 @@ export const companies = pgTable('companies', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 200 }).notNull(),
   nameAr: varchar('name_ar', { length: 200 }),
+  code: varchar('code', { length: 20 }).notNull(), // short public id used in staff-app / join links: /s/CITYEYE, /p/join/CITYEYE
   currency: varchar('currency', { length: 10 }).default('EGP').notNull(),
   timezone: varchar('timezone', { length: 60 }).default('Africa/Cairo').notNull(),
   language: varchar('language', { length: 5 }).default('en').notNull(),

@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
-import { wrap, badRequest } from '../lib/errors.js';
+import { wrap, badRequest, validationFailed } from '../lib/errors.js';
 import { requirePermission } from '../middleware/auth.js';
 import { audit } from '../lib/audit.js';
 import { getAllSettings, getSetting, setSetting, maskSecrets, SETTING_DEFAULTS } from '../services/settingsService.js';
@@ -23,10 +23,15 @@ const companySchema = z.object({
   name: z.string().min(1).max(200).optional(), nameAr: z.string().max(200).optional().nullable(),
   currency: z.string().min(1).max(10).optional(), timezone: z.string().min(1).max(60).optional(),
   language: z.enum(['en', 'ar']).optional(), dateFormat: z.enum(['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']).optional(),
+  code: z.string().regex(/^[A-Za-z0-9]{3,20}$/, 'Code: 3–20 letters or digits').transform((v) => v.toUpperCase()).optional(),
 });
 
 router.put('/company', requirePermission('settings.manage'), wrap(async (req, res) => {
   const body = companySchema.parse(req.body);
+  if (body.code) {
+    const clash = await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${body.code} AND ${schema.companies.id} <> ${req.companyId}` });
+    if (clash) throw validationFailed('This company code is already taken');
+  }
   const before = await db.query.companies.findFirst({ where: eq(schema.companies.id, req.companyId) });
   const [row] = await db.update(schema.companies).set(compact(body)).where(eq(schema.companies.id, req.companyId)).returning();
   await audit(req, { action: 'settings.company', entityType: 'company', entityId: row.id, before, after: row });

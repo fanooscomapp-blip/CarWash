@@ -87,7 +87,7 @@ router.delete('/:id', requirePermission('owners.manage'), wrap(async (req, res) 
     { table: 'subscriptions', column: 'owner_id', label: 'subscription(s)' },
     { table: 'units', column: 'owner_id', label: 'unit(s)' },
     { table: 'payments', column: 'owner_id', label: 'payment(s)' }
-  ]);
+  ], req.companyId);
   const row = await deleteRow('owners', req.params.id, req.companyId);
   await audit(req, { action: 'owner.delete', entityType: 'owner', entityId: row.id });
   res.json({ ok: true });

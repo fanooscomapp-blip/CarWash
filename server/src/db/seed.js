@@ -39,23 +39,34 @@ export async function ensureTemplates() {
   }
 }
 
+/** Create a company with everything it needs to work: system roles, first Super Admin, SMS templates, payment settings.
+ *  Used by the seed and by SaaS self-signup. Returns { company, admin, roleRows }. */
+export async function provisionCompany({ name, nameAr, code, currency = 'EGP', timezone = 'Africa/Cairo', language = 'ar', adminName, adminEmail, adminPassword, adminMobile, payment }, auditAction = 'company.provisioned') {
+  return db.transaction(async (t) => {
+    const [company] = await t.insert(schema.companies).values({ name, nameAr: nameAr || null, code: code.toUpperCase(), currency, timezone, language }).returning();
+    const roleRows = {};
+    for (const [rname, def] of Object.entries(SYSTEM_ROLES)) {
+      const [r] = await t.insert(schema.roles).values({ companyId: company.id, name: rname, description: def.description, permissions: def.permissions, isSystem: true }).returning();
+      roleRows[rname] = r;
+    }
+    const [admin] = await t.insert(schema.users).values({ companyId: company.id, roleId: roleRows['Super Admin'].id, name: adminName, email: adminEmail.toLowerCase(), mobile: adminMobile || null, passwordHash: await bcrypt.hash(adminPassword, 10), userType: 'admin', dateJoined: today() }).returning();
+    await t.insert(schema.smsTemplates).values(SMS_TEMPLATES.map(([key, lang, body]) => ({ companyId: company.id, key, lang, body })));
+    if (payment) await t.insert(schema.settings).values([{ companyId: company.id, key: 'payment', value: payment }]);
+    await t.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'system', action: auditAction, entityType: 'company', entityId: company.id });
+    return { company, admin, roleRows };
+  });
+}
+
 export async function seedIfEmpty() {
   const [{ count }] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(schema.companies);
   if (count > 0) return false;
   console.log('Empty database – seeding base data' + (config.seedDemo ? ' + demo records' : ''));
 
-  const [company] = await db.insert(schema.companies).values({ name: 'Sparkle Car Wash Co.', nameAr: 'شركة سباركل لغسيل السيارات', currency: 'EGP', timezone: 'Africa/Cairo', language: 'en' }).returning();
-  const roleRows = {};
-  for (const [name, def] of Object.entries(SYSTEM_ROLES)) {
-    const [r] = await db.insert(schema.roles).values({ companyId: company.id, name, description: def.description, permissions: def.permissions, isSystem: true }).returning();
-    roleRows[name] = r;
-  }
-  const [admin] = await db.insert(schema.users).values({ companyId: company.id, roleId: roleRows['Super Admin'].id, name: 'System Administrator', email: config.adminEmail.toLowerCase(), passwordHash: await bcrypt.hash(config.adminPassword, 10), userType: 'admin', dateJoined: today() }).returning();
-  await db.insert(schema.smsTemplates).values(SMS_TEMPLATES.map(([key, lang, body]) => ({ companyId: company.id, key, lang, body })));
-  await db.insert(schema.settings).values([
-    { companyId: company.id, key: 'payment', value: { method: 'instapay', instapayAddress: '01000000000', instapayName: 'Sparkle Car Wash Co.', instructions: 'Transfer the exact amount via InstaPay to the number above, then upload a screenshot of the transfer.', instructionsAr: 'حوّل المبلغ بالضبط عبر إنستاباي على الرقم أعلاه ثم ارفع صورة التحويل.' } },
-  ]);
-  await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'system', action: 'system.seed', entityType: 'company', entityId: company.id });
+  const { company, admin, roleRows } = await provisionCompany({
+    name: 'Sparkle Car Wash Co.', nameAr: 'شركة سباركل لغسيل السيارات', code: 'SPARKLE', currency: 'EGP', timezone: 'Africa/Cairo', language: 'en',
+    adminName: 'System Administrator', adminEmail: config.adminEmail, adminPassword: config.adminPassword,
+    payment: { method: 'instapay', instapayAddress: '01000000000', instapayName: 'Sparkle Car Wash Co.', instructions: 'Transfer the exact amount via InstaPay to the number above, then upload a screenshot of the transfer.', instructionsAr: 'حوّل المبلغ بالضبط عبر إنستاباي على الرقم أعلاه ثم ارفع صورة التحويل.' },
+  }, 'system.seed');
 
   if (config.seedDemo) await seedDemo(company, admin, roleRows);
   console.log(`Seed complete. Admin login: ${config.adminEmail} / ${config.adminPassword}`);

@@ -11,7 +11,7 @@ const submit = async (fields) => { const fd = new FormData(); Object.entries(fie
   const admin = (await j('POST', '/auth/login', { email: 'admin@carwash.local', password: 'Admin@12345' })).token;
   await j('PUT', '/admin/settings/payment', { method: 'instapay', instapayAddress: '01012345678', instapayName: 'Sparkle', instapayLink: 'https://ipn.eg/S/sparkle/instapay/AbCdEf', instructions: '', instructionsAr: '' }, admin);
   await j('PUT', '/admin/settings/portal', { baseUrl: '', sessionDays: 30, linkValidDays: 30, selfRegistration: true, joinMaxPerHour: 100 }, admin);
-  const cfg = await j('GET', '/portal/join/config');
+  const cfg = await j('GET', '/portal/join/config?code=SPARKLE');
   assert.ok(cfg.compounds.length >= 3 && cfg.plans.length >= 2 && cfg.payment.instapayLink.includes('ipn.eg')); step(`join config: ${cfg.compounds.length} compounds, ${cfg.plans.length} plans, InstaPay link present`);
   const compound = cfg.compounds[0]; const plan = cfg.plans.find((p) => p.scope === 'per_vehicle' && p.durationDays >= 30); const family = cfg.plans.find((p) => p.scope === 'multi_vehicle');
 
@@ -48,7 +48,7 @@ const submit = async (fields) => { const fd = new FormData(); Object.entries(fie
   const resubmit = await submit({ ...base, mobile: `0150${stamp}4`, unitNumber: `J2-${stamp.slice(-3)}`, planId: family.id, vehicles: [{ plateNumber: `JA ${stamp}` }, { plateNumber: `JB ${stamp}` }] }); assert.equal(resubmit.status, 201); step('applicant can submit again after rejection');
   // Settings toggle
   await j('PUT', '/admin/settings/portal', { baseUrl: '', sessionDays: 30, linkValidDays: 30, selfRegistration: false, joinMaxPerHour: 5 }, admin);
-  const closed = await j('GET', '/portal/join/config', null, null, true); assert.equal(closed.status, 403); step('self-registration can be switched off');
+  const closed = await j('GET', '/portal/join/config?code=SPARKLE', null, null, true); assert.equal(closed.status, 403); step('self-registration can be switched off');
   await j('PUT', '/admin/settings/portal', { baseUrl: '', sessionDays: 30, linkValidDays: 30, selfRegistration: true, joinMaxPerHour: 5 }, admin);
   console.log('\nALL JOIN TESTS PASSED');
 })().catch((e) => { console.error('\n✗', e.message); process.exit(1); });

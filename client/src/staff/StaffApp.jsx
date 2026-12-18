@@ -33,17 +33,28 @@ const routeLink = (list) => { const pts = list.filter((x) => !['completed', 'ski
 const OUTCOME_ICON = { 'car-off': CarFront, lock: Lock, alert: AlertTriangle, calendar: CalendarClock };
 
 // ───────── Login ─────────
+// /s/CODE — the link a company gives its washers: remembers the company code on this phone, then goes to the login page
+function CompanyLink() {
+  const { code } = useParams(); const nav = useNavigate();
+  useEffect(() => { if (code) localStorage.setItem('cw_staff_company', code.toUpperCase()); nav('/s/login', { replace: true }); }, [code, nav]);
+  return null;
+}
+
 function LoginPage() {
   const { t, login, lang, setLang, loggedIn } = useStaff(); const nav = useNavigate();
   const [code, setCode] = useState(''); const [pin, setPin] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [company, setCompany] = useState(() => localStorage.getItem('cw_staff_company') || ''); const [editCompany, setEditCompany] = useState(false);
   useEffect(() => { if (loggedIn) nav('/s', { replace: true }); }, [loggedIn, nav]);
-  const submit = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { const { data } = await sapi.post('/login', { employeeCode: code.trim(), pin }); login(data.token, data.user); nav('/s', { replace: true }); } catch (x) { setErr(x.status === 401 ? t('wrongLogin') : x.message); } finally { setBusy(false); } };
+  const submit = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { const { data } = await sapi.post('/login', { employeeCode: code.trim(), pin, companyCode: company.trim() || undefined }); if (company.trim()) localStorage.setItem('cw_staff_company', company.trim().toUpperCase()); login(data.token, data.user); nav('/s', { replace: true }); } catch (x) { setErr(x.status === 401 ? t('wrongLogin') : x.message); } finally { setBusy(false); } };
   return (
     <div className="min-h-dvh bg-navy-900 text-white flex flex-col">
       <div className="flex justify-end p-4"><button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="inline-flex items-center gap-1 text-sm opacity-80"><Languages size={16} />{lang === 'ar' ? 'English' : 'العربية'}</button></div>
       <form onSubmit={submit} className="flex-1 flex flex-col justify-center px-6 pb-16 max-w-sm w-full mx-auto">
         <div className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-3xl bg-brand-600 shadow-lg"><CarFront size={40} /></div>
-        <h1 className="text-center text-2xl font-bold mb-8">{t('appName')}</h1>
+        <h1 className="text-center text-2xl font-bold mb-6">{t('appName')}</h1>
+        {(company && !editCompany) ? <p className="text-center text-sm opacity-80 mb-6">{t('company')}: <span className="font-mono font-bold tracking-wider" dir="ltr">{company}</span> <button type="button" className="underline opacity-70 ms-2" onClick={() => setEditCompany(true)}>{t('change')}</button></p>
+          : <><label className="block text-sm opacity-80 mb-1">{t('companyCode')}</label>
+            <input dir="ltr" className="w-full rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-lg text-center tracking-widest font-mono mb-4 focus:outline-none focus:border-brand-400" value={company} onChange={(e) => setCompany(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder={t('companyCodeHint')} /></>}
         <label className="block text-sm opacity-80 mb-1">{t('employeeCode')}</label>
         <input dir="ltr" className="w-full rounded-2xl bg-white/10 border border-white/20 px-4 py-4 text-xl text-center tracking-widest font-mono mb-4 focus:outline-none focus:border-brand-400" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="username" placeholder="EMP-001" />
         <label className="block text-sm opacity-80 mb-1">{t('pin')}</label>
@@ -297,6 +308,7 @@ export default function StaffApp() {
       <QueueProvider>
         <Routes>
           <Route path="login" element={<LoginPage />} />
+          <Route path=":code" element={<CompanyLink />} />
           <Route index element={<RequireStaff><HomePage /></RequireStaff>} />
           <Route path="task/:id" element={<RequireStaff><TaskPage /></RequireStaff>} />
           <Route path="*" element={<Navigate to="/s" replace />} />

@@ -17,12 +17,16 @@ export function PortalProvider({ children }) {
   const [company, setCompany] = useState(null);
   const [owner, setOwner] = useState(() => { try { return JSON.parse(localStorage.getItem('cw_owner') || 'null'); } catch { return null; } });
   useEffect(() => { localStorage.setItem('cw_portal_lang', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
-  useEffect(() => { papi.get('/config').then((r) => { setCompany(r.data); if (!localStorage.getItem('cw_portal_lang') && r.data.language) setLang(r.data.language); }).catch(() => {}); }, []);
+  // Branding: the company the owner is logged in to; before login, the company code from the link (/p/join/CODE, ?c=CODE)
+  // or the one remembered on this phone; on a multi-company install with neither, the neutral platform branding.
+  const [companyCode, setCompanyCodeState] = useState(() => { try { return new URLSearchParams(window.location.search).get('co') || localStorage.getItem('cw_portal_company') || ''; } catch { return ''; } });
+  const setCompanyCode = (c) => { const v = (c || '').toUpperCase(); setCompanyCodeState(v); try { if (v) localStorage.setItem('cw_portal_company', v); else localStorage.removeItem('cw_portal_company'); } catch { /* ignore */ } };
+  useEffect(() => { papi.get('/config', { params: companyCode ? { code: companyCode } : {} }).then((r) => { setCompany(r.data); if (r.data.code) setCompanyCode(r.data.code); if (!localStorage.getItem('cw_portal_lang') && r.data.language) setLang(r.data.language); }).catch(() => {}); }, [companyCode]); // eslint-disable-line
   useEffect(() => { const h = () => { setOwner(null); localStorage.removeItem('cw_owner'); }; window.addEventListener('cw:owner-logout', h); return () => window.removeEventListener('cw:owner-logout', h); }, []);
   const t = useCallback((k, vars) => { let s = (lang === 'ar' ? portalAr : portalEn)[k] ?? portalEn[k] ?? k; if (typeof s === 'string' && vars) s = s.replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? ''); return s; }, [lang]);
-  const login = (token, o) => { localStorage.setItem('cw_owner_token', token); localStorage.setItem('cw_owner', JSON.stringify(o)); setOwner(o); };
+  const login = (token, o, co) => { localStorage.setItem('cw_owner_token', token); localStorage.setItem('cw_owner', JSON.stringify(o)); setOwner(o); if (co) { setCompany(co); if (co.code) setCompanyCode(co.code); } };
   const logout = async () => { try { await papi.post('/logout'); } catch { /* ignore */ } localStorage.removeItem('cw_owner_token'); localStorage.removeItem('cw_owner'); setOwner(null); };
-  const value = useMemo(() => ({ lang, setLang, t, company, owner, login, logout, isRtl: lang === 'ar', loggedIn: !!localStorage.getItem('cw_owner_token') && !!owner }), [lang, t, company, owner]);
+  const value = useMemo(() => ({ lang, setLang, t, company, companyCode, setCompanyCode, owner, login, logout, isRtl: lang === 'ar', loggedIn: !!localStorage.getItem('cw_owner_token') && !!owner }), [lang, t, company, companyCode, owner]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const usePortal = () => useContext(Ctx);

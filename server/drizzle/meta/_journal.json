@@ -78,6 +78,13 @@
       "when": 1794500000000,
       "tag": "0010_password_resets",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0011_company_code",
+      "breakpoints": true
     }
   ]
 }

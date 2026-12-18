@@ -1,5 +1,5 @@
 export const staffAr = {
-  appName: 'تطبيق العمال', login: 'دخول', employeeCode: 'كود الموظف', pin: 'الرقم السري (PIN)', signIn: 'ادخل', wrongLogin: 'الكود أو الرقم السري غلط', logout: 'خروج',
+  appName: 'تطبيق العمال', company: 'الشركة', change: 'تغيير', companyCode: 'كود الشركة', companyCodeHint: 'من الرابط اللي بعتته لك الإدارة', login: 'دخول', employeeCode: 'كود الموظف', pin: 'الرقم السري (PIN)', signIn: 'ادخل', wrongLogin: 'الكود أو الرقم السري غلط', logout: 'خروج',
   today: 'النهارده', tomorrow: 'بكرة', noTasks: 'مفيش سيارات', noTasksHint: 'لما يتوزع الشغل هتظهر هنا', pool: 'سيارات متاحة لأي عامل', mine: 'سياراتي', done: 'خلّصت', left: 'باقي',
   claim: 'خدها', claimed: 'بقت معاك', start: 'ابدأ الغسيل', finish: 'خلصت ✓', cantWash: 'مش هقدر أغسلها', photoBefore: 'صوّر قبل الغسيل', photoAfter: 'صوّر بعد الغسيل', addPhoto: 'صورة', needPhotos: 'لازم {n} صورة على الأقل',
   timer: 'الوقت', duration: 'المدة', min: 'دقيقة', washed: 'اتغسلت', inProgress: 'بتتغسل دلوقتي', skipped: 'ما اتغسلتش', statusAssigned: 'مستنية', map: 'الخريطة', location: 'المكان', unit: 'الوحدة', washes: 'الغسلات',
@@ -7,7 +7,7 @@ export const staffAr = {
   tomorrowView: 'دي سيارات بكرة — للاطلاع بس', photoRequired: 'لازم صورة للحالة دي', later: 'بعدين', completedAt: 'خلصت الساعة', startedAt: 'بدأت الساعة', photos: 'الصور', ownerRefused: 'رفض المالك', route: 'مسار اليوم على الخريطة',
 };
 export const staffEn = {
-  appName: 'Staff app', login: 'Login', employeeCode: 'Employee code', pin: 'PIN', signIn: 'Sign in', wrongLogin: 'Wrong code or PIN', logout: 'Log out',
+  appName: 'Staff app', company: 'Company', change: 'change', companyCode: 'Company code', companyCodeHint: 'from the link your company sent you', login: 'Login', employeeCode: 'Employee code', pin: 'PIN', signIn: 'Sign in', wrongLogin: 'Wrong code or PIN', logout: 'Log out',
   today: 'Today', tomorrow: 'Tomorrow', noTasks: 'No cars', noTasksHint: 'Cars appear here once work is distributed', pool: 'Available for anyone', mine: 'My cars', done: 'Done', left: 'Left',
   claim: 'Take it', claimed: 'It is yours', start: 'Start washing', finish: 'Done ✓', cantWash: 'Can\'t wash it', photoBefore: 'Photo before washing', photoAfter: 'Photo after washing', addPhoto: 'Photo', needPhotos: 'At least {n} photo(s)',
   timer: 'Timer', duration: 'Duration', min: 'min', washed: 'Washed', inProgress: 'Washing now', skipped: 'Not washed', statusAssigned: 'Waiting', map: 'Map', location: 'Location', unit: 'Unit', washes: 'Washes',

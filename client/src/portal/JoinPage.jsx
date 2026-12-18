@@ -25,7 +25,8 @@ export default function JoinPage() {
   const [compoundId, setCompoundId] = useState(''); const [name, setName] = useState(''); const [mobile, setMobile] = useState(''); const [unit, setUnit] = useState('');
   const [vehicles, setVehicles] = useState([newVehicle()]); const [planId, setPlanId] = useState(''); const [file, setFile] = useState(null); const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false); const [submitErr, setSubmitErr] = useState(null); const fileRef = useRef();
-  useEffect(() => { papi.get('/join/config').then((r) => { setCfg(r.data); const pre = sp.get('c'); const c = r.data.compounds.find((x) => x.code === pre || x.id === pre); setCompoundId(c?.id || (r.data.compounds.length === 1 ? r.data.compounds[0].id : '')); }).catch((e) => setErr(e)); }, []); // eslint-disable-line
+  const { code: routeCode } = useParams(); const { setCompanyCode } = usePortal();
+  useEffect(() => { papi.get('/join/config', { params: routeCode ? { code: routeCode } : {} }).then((r) => { setCfg(r.data); if (r.data.company?.code) setCompanyCode(r.data.company.code); const pre = sp.get('c'); const c = r.data.compounds.find((x) => x.code === pre || x.id === pre); setCompoundId(c?.id || (r.data.compounds.length === 1 ? r.data.compounds[0].id : '')); }).catch((e) => setErr(e)); }, []); // eslint-disable-line
   const cur = cfg?.company?.currency || 'EGP';
   const eligiblePlans = useMemo(() => (cfg?.plans || []).filter((p) => (!p.compoundIds?.length || !compoundId || p.compoundIds.includes(compoundId)) && vehicles.length <= p.maxVehicles && (p.scope !== 'per_vehicle' || vehicles.length === 1)), [cfg, compoundId, vehicles.length]);
   useEffect(() => { if (eligiblePlans.length && !eligiblePlans.some((p) => p.id === planId)) setPlanId(eligiblePlans[0].id); }, [eligiblePlans]); // eslint-disable-line

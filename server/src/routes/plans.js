@@ -48,7 +48,7 @@ router.get('/', requirePermission('plans.view', 'subscriptions.view'), wrap(asyn
 // Quote: resolved price for plan+compound+vehicleType (used by subscription/renewal forms)
 router.get('/:id/quote', requirePermission('subscriptions.view'), wrap(async (req, res) => {
   const { compoundId, vehicleType } = req.query;
-  const { plan, price, overrideApplied } = await resolvePlanPrice(req.params.id, compoundId || null, vehicleType || null);
+  const { plan, price, overrideApplied } = await resolvePlanPrice(req.params.id, compoundId || null, vehicleType || null, undefined, req.companyId);
   if (plan.companyId !== req.companyId) throw notFound('Subscription plan');
   res.json({ planId: plan.id, price, basePrice: Number(plan.price), overrideApplied, durationDays: plan.durationDays, maxWashes: plan.maxWashes, allowedDays: plan.allowedDays, maxFrequencyPerWeek: plan.maxFrequencyPerWeek, scope: plan.scope, maxVehicles: plan.maxVehicles });
 }));
@@ -88,7 +88,7 @@ router.delete('/:id', requirePermission('plans.manage'), wrap(async (req, res) =
   await assertDeletable('plan', req.params.id, [
     { table: 'subscriptions', column: 'plan_id', label: 'subscription(s)' },
     { table: 'registration_requests', column: 'plan_id', label: 'registration request(s)', where: "status = 'pending'" }
-  ]);
+  ], req.companyId);
   const row = await deleteRow('subscription_plans', req.params.id, req.companyId);
   await audit(req, { action: 'plan.delete', entityType: 'plan', entityId: row.id });
   res.json({ ok: true });

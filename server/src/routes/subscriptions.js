@@ -220,7 +220,7 @@ router.delete('/:id', requirePermission('subscriptions.manage'), wrap(async (req
   await db.execute(sql`DELETE FROM subscription_renewals WHERE new_subscription_id = ${s.id} OR previous_subscription_id = ${s.id}`);
   await db.execute(sql`DELETE FROM subscription_vehicles WHERE subscription_id = ${s.id}`);
   await db.execute(sql`UPDATE subscriptions SET renewed_from_id = NULL WHERE renewed_from_id = ${s.id}`);
-  await assertDeletable('subscription', req.params.id, []);
+  await assertDeletable('subscription', req.params.id, [], req.companyId);
   const row = await deleteRow('subscriptions', req.params.id, req.companyId);
   await audit(req, { action: 'subscription.delete', entityType: 'subscription', entityId: row.id });
   res.json({ ok: true });
