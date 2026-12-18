@@ -7,6 +7,8 @@ import Login from './pages/Login.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import Platform from './pages/Platform.jsx';
 import Billing from './pages/Billing.jsx';
+import Landing, { Terms } from './pages/Landing.jsx';
+import Signup from './pages/Signup.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Register from './pages/Register.jsx';
 import Compounds from './pages/Compounds.jsx';
@@ -56,10 +58,13 @@ export default function App() {
       <Route path="/p/*" element={<PortalApp />} />
       <Route path="/s/*" element={<StaffApp />} />
       <Route path="/r/:token" element={<ShortRenew />} />
+      <Route path="/" element={<Landing />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/terms" element={<Terms />} />
       <Route path="/login" element={<Login />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
+        <Route path="dashboard" element={<Dashboard />} />
         <Route path="register" element={<Register />} />
         <Route path="compounds" element={<Compounds />} />
         <Route path="compounds/:id" element={<CompoundDetail />} />

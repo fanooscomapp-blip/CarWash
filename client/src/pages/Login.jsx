@@ -16,11 +16,11 @@ export default function Login() {
   const [sent, setSent] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to={location.state?.from?.pathname || '/'} replace />;
+  if (user) return <Navigate to={location.state?.from?.pathname || '/dashboard'} replace />;
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError(null);
-    try { await login(form.email.trim(), form.password, form.remember); navigate(location.state?.from?.pathname || '/', { replace: true }); }
+    try { await login(form.email.trim(), form.password, form.remember); navigate(location.state?.from?.pathname || '/dashboard', { replace: true }); }
     catch (err) { setError(err.status === 401 ? t('auth.invalid') : err.message); }
     finally { setBusy(false); }
   };

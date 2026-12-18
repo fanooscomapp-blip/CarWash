@@ -8,6 +8,7 @@ import { audit } from '../lib/audit.js';
 import { getAllSettings, getSetting, setSetting, maskSecrets, SETTING_DEFAULTS } from '../services/settingsService.js';
 import { compact } from '../lib/util.js';
 import { isConfigured, sendSms } from '../services/smsService.js';
+import { companyState } from '../services/saasService.js';
 import { sendEmail, verifyEmail, emailConfigured } from '../services/emailService.js';
 import { normalizeMobile } from '../lib/mobile.js';
 import { DEFAULT_TEMPLATES } from '../db/seed.js';
@@ -16,7 +17,9 @@ const router = Router();
 
 router.get('/', requirePermission('settings.manage'), wrap(async (req, res) => {
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, req.companyId) });
-  res.json({ company, settings: maskSecrets(await getAllSettings(req.companyId)) });
+  const st = await companyState(req.companyId);
+  const managed = { sms: st.saas, email: st.saas }; // SaaS companies never configure providers themselves
+  res.json({ company, settings: maskSecrets(await getAllSettings(req.companyId)), saas: st.saas, managed });
 }));
 
 const companySchema = z.object({

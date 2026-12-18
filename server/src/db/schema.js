@@ -528,6 +528,16 @@ export const billingOrders = pgTable('billing_orders', {
   createdAt: createdAt(),
 }, (t) => [index('billing_orders_company_idx').on(t.companyId, t.createdAt)]);
 
+// Lifecycle emails sent once per company (welcome, trial ending, trial ended, …)
+export const saasEmails = pgTable('saas_emails', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  companyId: uuid('company_id').references(() => companies.id, { onDelete: 'cascade' }).notNull(),
+  kind: varchar('kind', { length: 40 }).notNull(),
+  sentAt: ts('sent_at').defaultNow().notNull(),
+  ok: boolean('ok').default(true).notNull(),
+  error: text('error'),
+}, (t) => [uniqueIndex('saas_emails_once').on(t.companyId, t.kind)]);
+
 // Admin/staff "forgot password" codes (sent by SMS to users.mobile)
 export const passwordResets = pgTable('password_resets', {
   id: uuid('id').primaryKey().defaultRandom(),

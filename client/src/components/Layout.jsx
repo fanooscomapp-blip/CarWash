@@ -9,7 +9,7 @@ import { SubscriptionBanner, BillingBlockModal, useSaasState } from './SaasShell
 
 const NAV = [
   { group: 'management', items: [
-    { to: '/', icon: LayoutDashboard, key: 'dashboard', perm: 'dashboard.view', end: true },
+    { to: '/dashboard', icon: LayoutDashboard, key: 'dashboard', perm: 'dashboard.view', end: true },
     { to: '/register', icon: UserPlus, key: 'register', perm: 'vehicles.manage', highlight: true },
     { to: '/compounds', icon: Building2, key: 'compounds', perm: 'compounds.view' },
     { to: '/units', icon: Home, key: 'units', perm: 'units.view' },

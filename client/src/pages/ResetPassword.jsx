@@ -21,7 +21,7 @@ export default function ResetPassword() {
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError(null);
-    try { const { data } = await api.post('/auth/reset', { token, newPassword: form.newPassword }); adopt(data, true); navigate('/', { replace: true }); }
+    try { const { data } = await api.post('/auth/reset', { token, newPassword: form.newPassword }); adopt(data, true); navigate('/dashboard', { replace: true }); }
     catch (err) { setError(err.status === 422 ? t('auth.linkInvalid') : err.message); }
     finally { setBusy(false); }
   };

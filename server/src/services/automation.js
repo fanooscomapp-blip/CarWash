@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { sweepSubscriptions } from './saasService.js';
+import { runTrialEmails } from './saasEmails.js';
 import { sql } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { refreshStatuses } from './subscriptionService.js';
@@ -13,6 +14,7 @@ import { config } from '../lib/config.js';
 // SMS reminders (Phase 4) hook into the same place: smsService.sendExpiryReminders(companyId).
 export async function runDailyAutomation() {
   await sweepSubscriptions().catch((e) => console.error('subscription sweep failed', e));
+  await runTrialEmails().catch((e) => console.error('trial emails failed', e));
   const companies = await db.select({ id: schema.companies.id }).from(schema.companies);
   for (const { id } of companies) {
     const before = await db.execute(sql`SELECT id, status FROM subscriptions WHERE company_id = ${id}`).then((r) => r.rows || r);

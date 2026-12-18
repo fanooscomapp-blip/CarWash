@@ -21,9 +21,7 @@ export async function effectiveEmailConfig(companyId) {
     const st = await companyState(companyId);
     if (!st.saas) return getSetting(companyId, 'email');
   }
-  const p = await getPlatformSetting('email');
-  if (emailConfigured(p)) return { ...p, managedByPlatform: true };
-  return companyId ? getSetting(companyId, 'email') : p;
+  return { ...(await getPlatformSetting('email')), managedByPlatform: true };
 }
 
 /** companyId null → platform mail (signup/onboarding). */

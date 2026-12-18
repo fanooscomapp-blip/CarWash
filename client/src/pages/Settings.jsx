@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save, AlertTriangle, CheckCircle2, Send } from 'lucide-react';
+import { Save, AlertTriangle, CheckCircle2, Send, ShieldCheck } from 'lucide-react';
 import { useQuery } from '../lib/hooks.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -80,6 +80,7 @@ export default function SettingsPage() {
         </>}
       </Section>
 
+      {data.managed?.email ? <div className="card p-5 flex items-start gap-3"><ShieldCheck size={20} className="text-emerald-600 mt-0.5" /><div><h3 className="font-semibold text-navy-900">{t('settings.email')}</h3><p className="text-sm text-slate-600 mt-1">{t('settings.managedByPlatform')}</p></div></div> : <>
       <Section title={t('settings.email')} busy={busy.email} onSave={() => save('email', { host: s.email.host, port: s.email.port, secure: s.email.secure, user: s.email.user, password: s.email.password, from: s.email.from, fromName: s.email.fromName }, (d) => upd('email', d))}>
         <div className={`sm:col-span-2 flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${s.email.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}`}>{s.email.configured ? t('settings.emailConfigured') : t('settings.emailNotConfigured')}</div>
         <p className="sm:col-span-2 text-xs text-slate-500">{t('settings.emailHint')}</p>
@@ -97,7 +98,8 @@ export default function SettingsPage() {
           <button type="button" className="btn-secondary" disabled={!testEmail || emailBusy || !s.email.configured} onClick={sendTestEmail}>{emailBusy ? <Spinner /> : <Send size={14} />}{t('settings.emailTest')}</button>
           {emailResult && <span className={`text-sm ${emailResult.ok ? 'text-emerald-700' : 'text-red-600'}`}>{emailResult.ok ? '✓ ' + t('settings.emailSent') : '✗ ' + (emailResult.error || '')}</span>}
         </div>
-      </Section>
+      </Section></>}
+      {data.managed?.sms ? <div className="card p-5 flex items-start gap-3"><ShieldCheck size={20} className="text-emerald-600 mt-0.5" /><div><h3 className="font-semibold text-navy-900">{t('settings.sms')}</h3><p className="text-sm text-slate-600 mt-1">{t('settings.managedByPlatform')}</p></div></div> : <>
       <Section title={t('settings.sms')} busy={busy.sms} onSave={() => save('sms', { provider: s.sms.provider, username: s.sms.username, password: s.sms.password, senderId: s.sms.senderId, environment: s.sms.environment, apiUrl: s.sms.apiUrl, apiKey: s.sms.apiKey, defaultLang: s.sms.defaultLang, otpTemplate: s.sms.otpTemplate || '' }, (d) => upd('sms', d))}>
         <div className={`sm:col-span-2 flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${s.sms.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}`}>{s.sms.configured ? <CheckCircle2 size={16} className="mt-0.5" /> : <AlertTriangle size={16} className="mt-0.5" />}{s.sms.configured ? t('settings.smsConfigured') : t('settings.smsNotConfigured')}</div>
         <Field label={t('settings.smsProvider')}><Select value={s.sms.provider} onChange={(e) => upd('sms', { provider: e.target.value })}><option value="none">{t('common.none')}</option><option value="smsmisr">SMS Misr</option><option value="generic">{t('settings.smsGeneric')}</option></Select></Field>
@@ -131,7 +133,7 @@ export default function SettingsPage() {
         <Field label={t('settings.contactPhone')} hint={t('settings.contactHint')}><Input dir="ltr" value={s.portal.contactPhone || ''} onChange={(e) => upd('portal', { contactPhone: e.target.value })} placeholder="01xxxxxxxxx" /></Field>
         <Field label={t('settings.contactWhatsapp')}><Input dir="ltr" value={s.portal.contactWhatsapp || ''} onChange={(e) => upd('portal', { contactWhatsapp: e.target.value })} placeholder="01xxxxxxxxx" /></Field>
         <Field label={t('settings.joinMaxPerHour')}><Input type="number" min="1" max="100" value={s.portal.joinMaxPerHour ?? 5} onChange={(e) => upd('portal', { joinMaxPerHour: Number(e.target.value) })} /></Field>
-      </Section>
+      </Section></>}
 
       <Section title={t('settings.otp')} busy={busy.otp} onSave={() => save('otp', s.otp)}>
         <Field label={t('settings.otpLength')}><Input type="number" min="4" max="8" value={s.otp.length} onChange={(e) => upd('otp', { length: Number(e.target.value) })} /></Field>

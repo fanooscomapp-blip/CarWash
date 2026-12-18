@@ -9,6 +9,7 @@ import { signToken } from '../middleware/auth.js';
 import { provisionCompany } from '../db/seed.js';
 import { normalizeMobile } from '../lib/mobile.js';
 import { getPlatformSetting, startSubscription, listPlans } from '../services/saasService.js';
+import { sendLifecycleEmail } from '../services/saasEmails.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
@@ -20,6 +21,18 @@ const schemaBody = z.object({
   mobile: z.string().min(6).max(30).optional().nullable(), language: z.enum(['ar', 'en']).optional().default('ar'),
   acceptTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms' }) }),
 });
+
+// Landing page data: platform branding, public plans, SMS prices
+router.get('/landing', wrap(async (_req, res) => {
+  const platform = await getPlatformSetting('platform');
+  const plans = await listPlans({ publicOnly: true });
+  const { priceTiers } = await import('../services/saasService.js');
+  res.json({
+    platform: { name: platform.name, nameAr: platform.nameAr, supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp, signupEnabled: platform.signupEnabled !== false, trialDays: platform.trialDays, trialSms: platform.trialSms, currency: platform.currency || 'EGP', terms: platform.terms, termsAr: platform.termsAr },
+    plans: plans.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, descriptionAr: p.descriptionAr, priceMonthly: Number(p.priceMonthly), priceYearly: p.priceYearly == null ? null : Number(p.priceYearly), maxCompounds: p.maxCompounds, maxVehicles: p.maxVehicles, maxAdmins: p.maxAdmins, maxStaff: p.maxStaff, smsMonthly: p.smsMonthly })),
+    tiers: (await priceTiers()).map((t) => ({ minQty: t.minQty, maxQty: t.maxQty, unitPrice: Number(t.unitPrice) })),
+  });
+}));
 
 // Is the code free? (live validation in the form)
 router.get('/code-available', wrap(async (req, res) => {
@@ -44,6 +57,7 @@ router.post('/', limiter, wrap(async (req, res) => {
   const plans = await listPlans({ publicOnly: true });
   const trialPlan = plans.find((p) => p.id === platform.trialPlanId) || plans[0] || null;
   await startSubscription(company.id, { planId: trialPlan?.id, trial: true, userId: admin.id });
+  sendLifecycleEmail(company.id, 'welcome').catch(() => {});
   await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });
   res.status(201).json({
