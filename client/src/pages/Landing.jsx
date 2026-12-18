@@ -6,6 +6,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { fmtMoney, fmtNum } from '../lib/format.js';
+import FlowDemo from '../components/FlowDemo.jsx';
 
 export function useLanding() {
   const [data, setData] = useState(null);
@@ -62,13 +63,12 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Three steps */}
-      <section className="bg-slate-50">
+      {/* How it works — animated storyboard */}
+      <section id="how" className="bg-slate-50">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-14">
-          <h2 className="text-2xl font-bold text-navy-900 text-center">{t('landing.howItWorks')}</h2>
-          <div className="mt-8 grid sm:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => <div key={n} className="rounded-2xl bg-white border border-slate-200 p-5 text-center"><span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-navy-900 text-white font-bold">{n}</span><h3 className="mt-3 font-semibold text-navy-900">{t(`landing.step${n}`)}</h3><p className="mt-1 text-sm text-slate-600">{t(`landing.step${n}Text`)}</p></div>)}
-          </div>
+          <h2 className="text-2xl sm:text-3xl font-bold text-navy-900 text-center">{t('landing.howItWorks')}</h2>
+          <p className="mt-2 text-center text-slate-600">{t('landing.howText')}</p>
+          <div className="mt-8"><FlowDemo /></div>
         </div>
       </section>
 
