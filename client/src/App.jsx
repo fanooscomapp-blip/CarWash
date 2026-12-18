@@ -6,6 +6,7 @@ import { Spinner, Empty } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import Platform from './pages/Platform.jsx';
+import Billing from './pages/Billing.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Register from './pages/Register.jsx';
 import Compounds from './pages/Compounds.jsx';
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="operations" element={<Operations />} />
         <Route path="staff" element={<Staff />} />
         <Route path="platform" element={<Platform />} />
+        <Route path="billing" element={<Billing />} />
         <Route path="sms" element={<SmsCenter />} />
         <Route path="reports" element={<Reports />} />
         <Route path="users" element={<UsersRoles />} />
