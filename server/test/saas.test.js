@@ -27,6 +27,7 @@ const rowsOf = (j) => (Array.isArray(j) ? j : (j.data || j.rows || []));
 
   // Signup → trial on Starter with 300 plan credits + 5 trial credits
   const s = await call('POST', '/signup', { companyName: `Saas Co ${stamp}`, code: `S${stamp}`, adminName: 'Owner', email: `saas${stamp}@t.test`, password: 'Passw0rd!', mobile: '01066600001', acceptTerms: true });
+  const auto = await call('POST', '/signup', { adminName: 'Auto Code', email: `auto${stamp}@t.test`, password: 'Passw0rd!' }); assert.match(auto.company.code, /^CW\d{5}$/); assert.ok(auto.company.name.includes('Auto Code')); step('minimal signup: code generated, company named after the admin');
   const T = s.token;
   let b = await call('GET', '/admin/billing', null, T);
   assert.equal(b.saas, true); assert.equal(b.status, 'trial'); assert.equal(b.plan.name, 'Starter'); assert.ok(b.daysLeft >= 13 && b.daysLeft <= 14);

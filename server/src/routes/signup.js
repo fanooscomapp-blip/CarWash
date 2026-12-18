@@ -15,12 +15,21 @@ const router = Router();
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
 
 const schemaBody = z.object({
-  companyName: z.string().min(2).max(200), companyNameAr: z.string().max(200).optional().nullable(),
-  code: z.string().regex(/^[A-Za-z0-9]{3,20}$/, 'Company code: 3–20 letters or digits'),
   adminName: z.string().min(2).max(200), email: z.string().email(), password: z.string().min(8).max(200),
   mobile: z.string().min(6).max(30).optional().nullable(), language: z.enum(['ar', 'en']).optional().default('ar'),
-  acceptTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms' }) }),
+  companyName: z.string().max(200).optional().nullable(),        // optional: defaults to "<name> Car Wash"
+  code: z.string().regex(/^[A-Za-z0-9]{3,20}$/).optional().nullable(), // optional: generated when missing
+  acceptTerms: z.boolean().optional().default(true),
 });
+
+// Short, readable, unique company code: CW + 5 digits (what staff/owner links carry)
+async function generateCode() {
+  for (let i = 0; i < 20; i++) {
+    const code = 'CW' + String(Math.floor(10000 + Math.random() * 90000));
+    if (!(await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` }))) return code;
+  }
+  return 'CW' + Date.now().toString().slice(-7);
+}
 
 // Landing page data: platform branding, public plans, SMS prices
 router.get('/landing', wrap(async (_req, res) => {
@@ -46,11 +55,12 @@ router.post('/', limiter, wrap(async (req, res) => {
   const body = schemaBody.parse(req.body);
   const platform = await getPlatformSetting('platform');
   if (platform.signupEnabled === false) throw new AppError(403, 'SIGNUP_DISABLED', 'Sign-up is currently closed');
-  const code = body.code.toUpperCase();
-  if (await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` })) throw validationFailed('This company code is already taken', { field: 'code' });
+  const code = body.code ? body.code.toUpperCase() : await generateCode();
+  if (body.code && await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` })) throw validationFailed('This company code is already taken', { field: 'code' });
+  const companyName = (body.companyName || '').trim() || (body.language === 'ar' ? `${body.adminName.trim()} لغسيل السيارات` : `${body.adminName.trim()} Car Wash`);
   if (await db.query.users.findFirst({ where: eq(schema.users.email, body.email.toLowerCase()) })) throw validationFailed('An account with this email already exists', { field: 'email' });
   const { company, admin } = await provisionCompany({
-    name: body.companyName, nameAr: body.companyNameAr, code, language: body.language,
+    name: companyName, nameAr: null, code, language: body.language,
     adminName: body.adminName, adminEmail: body.email, adminPassword: body.password, adminMobile: body.mobile ? normalizeMobile(body.mobile) : null,
   }, 'company.signup');
   // Free trial on the trial plan (platform setting) or the first public plan
