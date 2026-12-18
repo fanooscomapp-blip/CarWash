@@ -1,3 +1,4 @@
+import { assertLimit } from '../services/saasService.js';
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -83,6 +84,7 @@ router.get('/:id', requirePermission('vehicles.view'), wrap(async (req, res) => 
 
 router.post('/', requirePermission('vehicles.manage'), wrap(async (req, res) => {
   const body = vehicleSchema.parse(req.body);
+  await assertLimit(req.companyId, 'vehicles');
   const unit = await db.query.units.findFirst({ where: and(eq(units.id, body.unitId), eq(units.companyId, req.companyId)) });
   if (!unit) throw notFound('Unit');
   const row = await db.transaction(async (t) => {

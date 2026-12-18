@@ -7,8 +7,8 @@ import { db, schema } from '../db/index.js';
 import { wrap, validationFailed, AppError } from '../lib/errors.js';
 import { signToken } from '../middleware/auth.js';
 import { provisionCompany } from '../db/seed.js';
-import { getSetting } from '../services/settingsService.js';
 import { normalizeMobile } from '../lib/mobile.js';
+import { getPlatformSetting, startSubscription, listPlans } from '../services/saasService.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
@@ -31,8 +31,8 @@ router.get('/code-available', wrap(async (req, res) => {
 
 router.post('/', limiter, wrap(async (req, res) => {
   const body = schemaBody.parse(req.body);
-  const platform = await getSetting(null, 'platform').catch(() => ({}));
-  if (platform?.signupEnabled === false) throw new AppError(403, 'SIGNUP_DISABLED', 'Sign-up is currently closed');
+  const platform = await getPlatformSetting('platform');
+  if (platform.signupEnabled === false) throw new AppError(403, 'SIGNUP_DISABLED', 'Sign-up is currently closed');
   const code = body.code.toUpperCase();
   if (await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` })) throw validationFailed('This company code is already taken', { field: 'code' });
   if (await db.query.users.findFirst({ where: eq(schema.users.email, body.email.toLowerCase()) })) throw validationFailed('An account with this email already exists', { field: 'email' });
@@ -40,11 +40,15 @@ router.post('/', limiter, wrap(async (req, res) => {
     name: body.companyName, nameAr: body.companyNameAr, code, language: body.language,
     adminName: body.adminName, adminEmail: body.email, adminPassword: body.password, adminMobile: body.mobile ? normalizeMobile(body.mobile) : null,
   }, 'company.signup');
+  // Free trial on the trial plan (platform setting) or the first public plan
+  const plans = await listPlans({ publicOnly: true });
+  const trialPlan = plans.find((p) => p.id === platform.trialPlanId) || plans[0] || null;
+  await startSubscription(company.id, { planId: trialPlan?.id, trial: true, userId: admin.id });
   await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });
   res.status(201).json({
     token: signToken(user),
-    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, role: user.role.name, permissions: user.role.permissions, compoundIds: [] },
+    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, role: user.role.name, permissions: user.role.permissions, compoundIds: [] },
     company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
 }));

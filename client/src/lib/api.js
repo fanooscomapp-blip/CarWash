@@ -19,6 +19,8 @@ api.interceptors.response.use(
     const payload = err.response?.data?.error;
     const e = new Error(payload?.message || err.message || 'Request failed');
     e.code = payload?.code; e.status = status; e.details = payload?.details;
+    // SaaS plan limit / inactive subscription → the shell shows a friendly dialog with a link to Billing
+    if (status === 402 && (e.code === 'LIMIT_REACHED' || e.code === 'SUBSCRIPTION_INACTIVE')) window.dispatchEvent(new CustomEvent('cw:billing-block', { detail: { code: e.code, details: e.details, message: e.message } }));
     return Promise.reject(e);
   },
 );

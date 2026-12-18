@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import { sweepSubscriptions } from './saasService.js';
 import { sql } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { refreshStatuses } from './subscriptionService.js';
@@ -11,6 +12,7 @@ import { config } from '../lib/config.js';
 // Nightly automation: recompute subscription statuses for every company and raise in-app notices for newly expiring/expired ones.
 // SMS reminders (Phase 4) hook into the same place: smsService.sendExpiryReminders(companyId).
 export async function runDailyAutomation() {
+  await sweepSubscriptions().catch((e) => console.error('subscription sweep failed', e));
   const companies = await db.select({ id: schema.companies.id }).from(schema.companies);
   for (const { id } of companies) {
     const before = await db.execute(sql`SELECT id, status FROM subscriptions WHERE company_id = ${id}`).then((r) => r.rows || r);

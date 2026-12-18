@@ -1,3 +1,4 @@
+import { assertLimit } from '../services/saasService.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
@@ -60,6 +61,7 @@ async function saveSchedule(t, userId, cells) {
 router.post('/', requirePermission('staff.manage'), wrap(async (req, res) => {
   const body = staffSchema.parse(req.body);
   if (!body.pin) throw validationFailed('A PIN (4–6 digits) is required for a new staff member');
+  await assertLimit(req.companyId, 'staff');
   const role = await db.query.roles.findFirst({ where: and(eq(roles.companyId, req.companyId), eq(roles.name, 'Car Wash Staff')) });
   const dup = await db.query.users.findFirst({ where: and(eq(users.companyId, req.companyId), eq(users.employeeCode, body.employeeCode)) });
   if (dup) throw badRequest(`Employee code ${body.employeeCode} is already used`);

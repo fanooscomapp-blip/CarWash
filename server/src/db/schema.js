@@ -46,6 +46,7 @@ export const users = pgTable('users', {
   workHoursPerDay: numeric('work_hours_per_day', { precision: 4, scale: 1 }), // informational (e.g. 8.5)
   dailyCapacity: integer('daily_capacity'), // max cars per day for the distribution engine; null → settings default
   isActive: boolean('is_active').default(true).notNull(),
+  isPlatformAdmin: boolean('is_platform_admin').default(false).notNull(), // SaaS operator (sees /platform)
   dateJoined: date('date_joined'),
   lastLoginAt: ts('last_login_at'),
   createdAt: createdAt(),
@@ -423,9 +424,109 @@ export const smsLogs = pgTable('sms_logs', {
   body: text('body').notNull(),
   status: varchar('status', { length: 30 }).default('queued').notNull(), // queued|sent|failed|not_configured
   providerResponse: jsonb('provider_response'),
+  segments: integer('segments'), // SMS parts the text needs (GSM-7 160/153, UCS-2 70/67)
+  charged: integer('charged'),   // credits actually deducted from the company's SMS wallet
   sentAt: ts('sent_at'),
   createdAt: createdAt(),
 });
+
+// ───────────────────────── SaaS: platform, plans, billing, SMS credits ─────────────────────────
+export const platformSettings = pgTable('platform_settings', {
+  key: varchar('key', { length: 80 }).primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: updatedAt(),
+});
+
+// A SaaS plan differs from the others only by numbers (null limit = unlimited); every feature is in every plan.
+export const saasPlans = pgTable('saas_plans', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 100 }).notNull(),
+  nameAr: varchar('name_ar', { length: 100 }),
+  description: text('description'),
+  descriptionAr: text('description_ar'),
+  priceMonthly: numeric('price_monthly', { precision: 12, scale: 2 }).default('0').notNull(),
+  priceYearly: numeric('price_yearly', { precision: 12, scale: 2 }),
+  maxCompounds: integer('max_compounds'),
+  maxVehicles: integer('max_vehicles'),
+  maxAdmins: integer('max_admins'),
+  maxStaff: integer('max_staff'),
+  smsMonthly: integer('sms_monthly').default(0).notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  isPublic: boolean('is_public').default(true).notNull(), // shown on the landing page / signup
+  sortOrder: integer('sort_order').default(0).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// One row per SaaS company (companies without a row are self-hosted / unlimited)
+export const companySubscriptions = pgTable('company_subscriptions', {
+  companyId: uuid('company_id').primaryKey().references(() => companies.id, { onDelete: 'cascade' }),
+  planId: uuid('plan_id').references(() => saasPlans.id),
+  status: varchar('status', { length: 20 }).default('trial').notNull(), // trial | active | past_due | suspended | cancelled
+  billingCycle: varchar('billing_cycle', { length: 10 }).default('monthly').notNull(),
+  trialEndsAt: ts('trial_ends_at'),
+  currentPeriodStart: ts('current_period_start'),
+  currentPeriodEnd: ts('current_period_end'),
+  note: text('note'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const smsWallets = pgTable('sms_wallets', {
+  companyId: uuid('company_id').primaryKey().references(() => companies.id, { onDelete: 'cascade' }),
+  planBalance: integer('plan_balance').default(0).notNull(),      // this month's plan credits left (reset monthly, no rollover)
+  planResetAt: date('plan_reset_at'),                             // next reset day
+  purchasedBalance: integer('purchased_balance').default(0).notNull(), // bought credits, never expire, used after plan credits
+  lowAlertAt: ts('low_alert_at'),
+  emptyAlertAt: ts('empty_alert_at'),
+  updatedAt: updatedAt(),
+});
+
+export const smsLedger = pgTable('sms_ledger', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  companyId: uuid('company_id').references(() => companies.id, { onDelete: 'cascade' }).notNull(),
+  kind: varchar('kind', { length: 20 }).notNull(), // plan_grant | purchase | consume | refund | adjust
+  amount: integer('amount').notNull(),              // signed credits
+  planAfter: integer('plan_after').notNull(),
+  purchasedAfter: integer('purchased_after').notNull(),
+  refType: varchar('ref_type', { length: 30 }),
+  refId: uuid('ref_id'),
+  note: text('note'),
+  userId: uuid('user_id'),
+  createdAt: createdAt(),
+}, (t) => [index('sms_ledger_company_idx').on(t.companyId, t.createdAt)]);
+
+// Slab pricing for SMS credits: the tier that contains the quantity prices the whole order
+export const smsPriceTiers = pgTable('sms_price_tiers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  minQty: integer('min_qty').notNull(),
+  maxQty: integer('max_qty'), // null = and above
+  unitPrice: numeric('unit_price', { precision: 10, scale: 3 }).notNull(),
+  createdAt: createdAt(),
+});
+
+// Plan payments and SMS bundle purchases (manual InstaPay + receipt, reviewed by the platform admin)
+export const billingOrders = pgTable('billing_orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  companyId: uuid('company_id').references(() => companies.id, { onDelete: 'cascade' }).notNull(),
+  orderCode: varchar('order_code', { length: 30 }).notNull(),
+  type: varchar('type', { length: 10 }).notNull(), // plan | sms
+  planId: uuid('plan_id').references(() => saasPlans.id),
+  billingCycle: varchar('billing_cycle', { length: 10 }),
+  smsQty: integer('sms_qty'),
+  unitPrice: numeric('unit_price', { precision: 10, scale: 3 }),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  currency: varchar('currency', { length: 10 }).default('EGP').notNull(),
+  status: varchar('status', { length: 20 }).default('pending').notNull(), // pending | approved | rejected | cancelled
+  receiptPath: text('receipt_path'),
+  reference: varchar('reference', { length: 120 }),
+  note: text('note'),
+  createdBy: uuid('created_by'),
+  reviewedBy: uuid('reviewed_by'),
+  reviewedAt: ts('reviewed_at'),
+  reviewNote: text('review_note'),
+  createdAt: createdAt(),
+}, (t) => [index('billing_orders_company_idx').on(t.companyId, t.createdAt)]);
 
 // Admin/staff "forgot password" codes (sent by SMS to users.mobile)
 export const passwordResets = pgTable('password_resets', {
@@ -549,3 +650,6 @@ export const staffCompoundsRelations = relations(staffCompounds, ({ one }) => ({
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   user: one(users, { fields: [auditLogs.userId], references: [users.id] }),
 }));
+
+export const companySubscriptionsRelations = relations(companySubscriptions, ({ one }) => ({ plan: one(saasPlans, { fields: [companySubscriptions.planId], references: [saasPlans.id] }), company: one(companies, { fields: [companySubscriptions.companyId], references: [companies.id] }) }));
+export const billingOrdersRelations = relations(billingOrders, ({ one }) => ({ plan: one(saasPlans, { fields: [billingOrders.planId], references: [saasPlans.id] }), company: one(companies, { fields: [billingOrders.companyId], references: [companies.id] }) }));

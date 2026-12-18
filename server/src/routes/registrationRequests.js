@@ -1,4 +1,5 @@
 // Admin review of self-registration requests. Approval creates owner + unit + vehicles + subscription + approved payment in one transaction, then SMS.
+import { assertLimit } from '../services/saasService.js';
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -69,6 +70,8 @@ router.put('/:id', requirePermission('payments.approve', 'units.manage'), wrap(a
 
 router.post('/:id/approve', requirePermission('payments.approve'), wrap(async (req, res) => {
   const { startDate } = z.object({ startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(req.body || {});
+  { const pre = await db.query.registrationRequests.findFirst({ where: and(eq(registrationRequests.id, req.params.id), eq(registrationRequests.companyId, req.companyId)) });
+    if (pre) await assertLimit(req.companyId, 'vehicles', Array.isArray(pre.vehicles) ? pre.vehicles.length : 1); }
   const result = await db.transaction(async (t) => {
     const [r] = await t.execute(sql`SELECT * FROM registration_requests WHERE id = ${req.params.id} AND company_id = ${req.companyId} FOR UPDATE`).then((x) => x.rows || x);
     if (!r) throw notFound('Request');

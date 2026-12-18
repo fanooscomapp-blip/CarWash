@@ -3,6 +3,7 @@
 import { and, eq, desc, sql } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { getSetting } from './settingsService.js';
+import { getPlatformSetting, companyState, segmentsOf, chargeSms, refundSms } from './saasService.js';
 import { normalizeMobile } from '../lib/mobile.js';
 
 const { smsTemplates, smsLogs, companies } = schema;
@@ -64,6 +65,16 @@ async function sendViaGeneric(cfg, { to, body }) {
   return { ok: res.ok, providerId: json.id || json.messageId || null, response: { httpStatus: res.status, ...json } };
 }
 
+/** SaaS companies send through the platform's provider when it is configured; otherwise (self-hosted) their own settings. */
+export async function effectiveSmsConfig(companyId) {
+  const st = await companyState(companyId);
+  if (st.saas) {
+    const p = await getPlatformSetting('sms');
+    if (isConfigured(p)) return { ...p, managedByPlatform: true };
+  }
+  return getSetting(companyId, 'sms');
+}
+
 export function isConfigured(cfg) {
   if (cfg.provider === 'smsmisr') return !!(cfg.username && cfg.password && cfg.senderId);
   if (cfg.provider === 'generic') return !!(cfg.apiUrl && cfg.apiKey);
@@ -74,7 +85,7 @@ export function isConfigured(cfg) {
  * Send one SMS. Returns the sms_logs row. `templateKey` + `vars` renders a template; or pass `body` directly.
  */
 export async function sendSms(companyId, { to, templateKey, vars = {}, body, lang, ownerId = null }) {
-  const cfg = await getSetting(companyId, 'sms');
+  const cfg = await effectiveSmsConfig(companyId);
   const language = lang || cfg.defaultLang || 'ar';
   let text = body;
   if (!text && templateKey) {
@@ -83,7 +94,8 @@ export async function sendSms(companyId, { to, templateKey, vars = {}, body, lan
     text = renderTemplate(tpl.body, vars);
   }
   const mobile = normalizeMobile(to);
-  const [log] = await db.insert(smsLogs).values({ companyId, toMobile: mobile, ownerId, templateKey: templateKey || null, body: text, status: 'queued' }).returning();
+  const segments = segmentsOf(text);
+  const [log] = await db.insert(smsLogs).values({ companyId, toMobile: mobile, ownerId, templateKey: templateKey || null, body: text, status: 'queued', segments }).returning();
 
   // Demo / training owners never receive real messages (sample data, or owners the admin marked "no SMS")
   const blocked = await db.execute(sql`SELECT 1 FROM owners WHERE company_id = ${companyId} AND (is_demo = true OR sms_blocked = true) AND (${ownerId ? sql`id = ${ownerId} OR ` : sql``} mobile = ${mobile}) LIMIT 1`).then((r) => (r.rows || r).length > 0);
@@ -94,13 +106,21 @@ export async function sendSms(companyId, { to, templateKey, vars = {}, body, lan
     return row;
   }
   const useOtpApi = !!(templateKey === 'otp' && cfg.provider === 'smsmisr' && cfg.otpTemplate && vars?.Code);
+  // SaaS wallet: reserve the credits first (plan credits, then purchased); refunded if the provider rejects the message
+  const charge = await chargeSms(companyId, segments, { refId: log.id, note: templateKey || 'sms' });
+  if (!charge.ok) {
+    const [row] = await db.update(smsLogs).set({ status: 'no_credit', providerResponse: { reason: 'No SMS credits left – buy a bundle from Billing', needed: segments, balance: charge.wallet?.total ?? 0 } }).where(eq(smsLogs.id, log.id)).returning();
+    return row;
+  }
   try {
     const result = useOtpApi ? await sendOtpViaSmsMisr(cfg, { to: mobile, code: vars.Code })
       : cfg.provider === 'smsmisr' ? await sendViaSmsMisr(cfg, { to: mobile, body: text, lang: language }) : await sendViaGeneric(cfg, { to: mobile, body: text });
-    const [row] = await db.update(smsLogs).set({ status: result.ok ? 'sent' : 'failed', sentAt: result.ok ? new Date() : null, providerResponse: { ...result.response, providerId: result.providerId } }).where(eq(smsLogs.id, log.id)).returning();
+    if (!result.ok && charge.charged) await refundSms(companyId, charge.charged, { refId: log.id });
+    const [row] = await db.update(smsLogs).set({ status: result.ok ? 'sent' : 'failed', charged: result.ok ? charge.charged : 0, sentAt: result.ok ? new Date() : null, providerResponse: { ...result.response, providerId: result.providerId } }).where(eq(smsLogs.id, log.id)).returning();
     return row;
   } catch (e) {
-    const [row] = await db.update(smsLogs).set({ status: 'failed', providerResponse: { error: e.message, ...(useOtpApi ? { via: 'smsmisr-otp' } : {}) } }).where(eq(smsLogs.id, log.id)).returning();
+    if (charge.charged) await refundSms(companyId, charge.charged, { refId: log.id });
+    const [row] = await db.update(smsLogs).set({ status: 'failed', charged: 0, providerResponse: { error: e.message, ...(useOtpApi ? { via: 'smsmisr-otp' } : {}) } }).where(eq(smsLogs.id, log.id)).returning();
     return row;
   }
 }

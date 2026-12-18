@@ -57,6 +57,20 @@ export async function provisionCompany({ name, nameAr, code, currency = 'EGP', t
   });
 }
 
+/** Default SaaS catalogue (only when none exists): three plans that differ by numbers, and slab SMS prices. Edit in Platform → Plans. */
+export async function seedSaasDefaults() {
+  const [{ n }] = await db.select({ n: sql`count(*)`.mapWith(Number) }).from(schema.saasPlans);
+  if (n === 0) {
+    await db.insert(schema.saasPlans).values([
+      { name: 'Starter', nameAr: 'المبتدئة', priceMonthly: '1500', priceYearly: '15000', maxCompounds: 1, maxVehicles: 150, maxAdmins: 1, maxStaff: 3, smsMonthly: 300, sortOrder: 1, description: 'One compound, up to 150 cars.', descriptionAr: 'كمبوند واحد حتى 150 سيارة.' },
+      { name: 'Growth', nameAr: 'النمو', priceMonthly: '3500', priceYearly: '35000', maxCompounds: 3, maxVehicles: 600, maxAdmins: 3, maxStaff: 10, smsMonthly: 1000, sortOrder: 2, description: 'Up to 3 compounds and 600 cars.', descriptionAr: 'حتى 3 كمبوندات و600 سيارة.' },
+      { name: 'Pro', nameAr: 'الاحترافية', priceMonthly: '7000', priceYearly: '70000', maxCompounds: null, maxVehicles: null, maxAdmins: 10, maxStaff: null, smsMonthly: 3000, sortOrder: 3, description: 'Unlimited compounds, cars and washers.', descriptionAr: 'كمبوندات وسيارات وعمال بلا حدود.' },
+    ]);
+  }
+  const [{ t }] = await db.select({ t: sql`count(*)`.mapWith(Number) }).from(schema.smsPriceTiers);
+  if (t === 0) await db.insert(schema.smsPriceTiers).values([{ minQty: 1, maxQty: 1000, unitPrice: '1.500' }, { minQty: 1001, maxQty: 10000, unitPrice: '1.000' }, { minQty: 10001, maxQty: null, unitPrice: '0.800' }]);
+}
+
 export async function seedIfEmpty() {
   const [{ count }] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(schema.companies);
   if (count > 0) return false;
@@ -68,6 +82,7 @@ export async function seedIfEmpty() {
     payment: { method: 'instapay', instapayAddress: '01000000000', instapayName: 'Sparkle Car Wash Co.', instructions: 'Transfer the exact amount via InstaPay to the number above, then upload a screenshot of the transfer.', instructionsAr: 'حوّل المبلغ بالضبط عبر إنستاباي على الرقم أعلاه ثم ارفع صورة التحويل.' },
   }, 'system.seed');
 
+  await db.update(schema.users).set({ isPlatformAdmin: true }).where(eq(schema.users.id, admin.id)); // first install's admin runs the platform
   if (config.seedDemo) await seedDemo(company, admin, roleRows);
   console.log(`Seed complete. Admin login: ${config.adminEmail} / ${config.adminPassword}`);
   return true;

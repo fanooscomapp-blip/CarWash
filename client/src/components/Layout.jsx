@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, UserPlus, Inbox, Building2, Home, Users, Car, Layers, FileText, RefreshCw, CreditCard, Droplets, UserCog, MessageSquare, BarChart3, ShieldCheck, Settings, ScrollText, Bell, LogOut, Menu, X, Languages, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, UserPlus, Inbox, Building2, Home, Users, Car, Layers, FileText, RefreshCw, CreditCard, Droplets, UserCog, MessageSquare, BarChart3, ShieldCheck, Settings, ScrollText, Bell, Globe, LogOut, Menu, X, Languages, ChevronDown } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { api } from '../lib/api.js';
 import { fmtDateTime } from '../lib/format.js';
+import { SubscriptionBanner, BillingBlockModal, useSaasState } from './SaasShell.jsx';
 
 const NAV = [
   { group: 'management', items: [
@@ -30,12 +31,14 @@ const NAV = [
   { group: 'system', items: [
     { to: '/users', icon: ShieldCheck, key: 'users', perm: 'users.manage' },
     { to: '/settings', icon: Settings, key: 'settings', perm: 'settings.manage' },
+    { to: '/billing', icon: CreditCard, key: 'billing', perm: 'settings.manage', saas: true },
+    { to: '/platform', icon: Globe, key: 'platform', platform: true },
     { to: '/audit', icon: ScrollText, key: 'audit', perm: 'audit.view' },
   ] },
 ];
 
 function Sidebar({ onNavigate }) {
-  const { t } = useI18n(); const { can, company } = useAuth();
+  const { t } = useI18n(); const { can, company, user } = useAuth(); const saas = useSaasState();
   return (
     <aside className="flex h-full w-64 flex-col bg-navy-900 text-white">
       <div className="flex items-center gap-3 px-5 py-5 border-b border-white/10">
@@ -44,7 +47,7 @@ function Sidebar({ onNavigate }) {
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => can(i.perm));
+          const items = g.items.filter((i) => (i.platform ? !!user?.isPlatformAdmin : can(i.perm)) && (!i.saas || saas?.saas));
           if (!items.length) return null;
           return (
             <div key={g.group}>
@@ -144,7 +147,9 @@ export default function Layout() {
             )}
           </div>
         </header>
+        <SubscriptionBanner />
         <main className="flex-1 px-4 sm:px-6 py-6 max-w-[1600px] w-full mx-auto"><Outlet /></main>
+        <BillingBlockModal />
       </div>
     </div>
   );

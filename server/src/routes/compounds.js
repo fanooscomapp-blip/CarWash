@@ -1,3 +1,4 @@
+import { assertLimit } from '../services/saasService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { and, eq, sql, or, getTableColumns } from 'drizzle-orm';
@@ -66,6 +67,7 @@ router.get('/:id', requirePermission('compounds.view'), wrap(async (req, res) =>
 
 router.post('/', requirePermission('compounds.manage'), wrap(async (req, res) => {
   const body = compoundSchema.parse(req.body);
+  await assertLimit(req.companyId, 'compounds');
   const [row] = await db.insert(compounds).values({ ...body, companyId: req.companyId }).returning();
   await audit(req, { action: 'compound.create', entityType: 'compound', entityId: row.id, after: row });
   res.status(201).json(row);

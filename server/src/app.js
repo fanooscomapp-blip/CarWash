@@ -9,6 +9,9 @@ import { errorHandler, notFound } from './lib/errors.js';
 import { authenticate, requireAdminPortal } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import signupRouter from './routes/signup.js';
+import billingRouter from './routes/billing.js';
+import platformRouter from './routes/platform.js';
+import { readOnlyGuard } from './middleware/readOnly.js';
 import compoundsRouter from './routes/compounds.js';
 import ownersRouter from './routes/owners.js';
 import unitsRouter from './routes/units.js';
@@ -48,6 +51,8 @@ export function createApp() {
   // Everything below requires a valid session; admin-portal routes additionally require an admin-type user.
   const admin = express.Router();
   admin.use(authenticate, requireAdminPortal);
+  admin.use('/billing', billingRouter);   // always reachable, even when the subscription is inactive
+  admin.use(readOnlyGuard);               // SaaS: inactive subscription → reads only (402 on writes)
   admin.use('/dashboard', dashboardRouter);
   admin.use('/compounds', compoundsRouter);
   admin.use('/owners', ownersRouter);
@@ -68,6 +73,7 @@ export function createApp() {
   admin.use('/staff', staffRouter);
   admin.use('/reports', reportsRouter);
   app.use('/api/admin', admin);
+  app.use('/api/platform', authenticate, platformRouter); // SaaS operator console
 
   app.use('/api', (_req, _res, next) => next(notFound('Endpoint')));
 

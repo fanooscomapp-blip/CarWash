@@ -1,3 +1,4 @@
+import { assertLimit } from '../services/saasService.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -48,6 +49,7 @@ router.get('/', requirePermission('users.manage', 'staff.view'), wrap(async (req
 router.post('/', requirePermission('users.manage', 'staff.manage'), wrap(async (req, res) => {
   const body = userSchema.parse(req.body);
   if (!body.password) throw validationFailed('Password is required for a new user');
+  await assertLimit(req.companyId, (body.userType || 'admin') === 'staff' ? 'staff' : 'admins');
   const role = await db.query.roles.findFirst({ where: and(eq(roles.id, body.roleId), eq(roles.companyId, req.companyId)) });
   if (!role) throw notFound('Role');
   const userType = body.userType || (role.permissions.some((p) => p.startsWith('tasks.')) && !role.permissions.includes('*') ? 'staff' : 'admin');
