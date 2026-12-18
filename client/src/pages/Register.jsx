@@ -14,13 +14,14 @@ export default function Register() {
   const { t, lang } = useI18n(); const { can } = useAuth(); const toast = useToast(); const navigate = useNavigate();
   const lookups = useLookups(); const catalog = useQuery('/admin/registration/catalog');
   const [compoundId, setCompoundId] = useState(() => localStorage.getItem('cw_reg_compound') || '');
+  // The remembered compound must belong to THIS company (same browser may have been used for another company)
   const [mobile, setMobile] = useState(''); const [altMobile, setAltMobile] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState('');
   const [lookup, setLookup] = useState(null); const [looking, setLooking] = useState(false);
   const [rows, setRows] = useState([newRow()]);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [done, setDone] = useState(null);
   const debouncedMobile = useDebounced(mobile, 400);
   useEffect(() => { if (compoundId) localStorage.setItem('cw_reg_compound', compoundId); }, [compoundId]);
-  useEffect(() => { if (lookups.data && !compoundId) { const first = lookups.data.compounds.find((c) => c.status === 'active'); if (first) setCompoundId(first.id); } }, [lookups.data]); // eslint-disable-line
+  useEffect(() => { if (!lookups.data) return; const active = lookups.data.compounds.filter((c) => c.status === 'active'); if (!compoundId || !active.some((c) => c.id === compoundId)) { setCompoundId(active[0]?.id || ''); if (!active.length) localStorage.removeItem('cw_reg_compound'); } }, [lookups.data]); // eslint-disable-line
 
   // Mobile lookup
   useEffect(() => {

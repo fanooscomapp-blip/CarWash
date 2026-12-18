@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
 
   // remember=true → 30-day token kept in localStorage; otherwise a 12h token that dies with the browser tab/session
   const adopt = (data, remember = false) => {
+    try { if (localStorage.getItem('cw_company') !== data.company?.id) { localStorage.removeItem('cw_reg_compound'); localStorage.removeItem('cw_gs_collapsed'); } localStorage.setItem('cw_company', data.company?.id || ''); } catch { /* ignore */ }
     localStorage.removeItem('cw_token'); sessionStorage.removeItem('cw_token');
     (remember ? localStorage : sessionStorage).setItem('cw_token', data.token);
     setState({ loading: false, user: data.user, company: data.company });
