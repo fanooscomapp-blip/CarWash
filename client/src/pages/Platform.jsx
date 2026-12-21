@@ -88,6 +88,8 @@ function Companies() {
 }
 const derived = (r) => { if (!r.status) return 'unlimited'; if (r.status === 'trial' && r.trial_ends_at && new Date(r.trial_ends_at) < new Date()) return 'trial_expired'; return r.status; };
 
+const Row = ({ k, v }) => <div className="flex justify-between gap-3 py-1 text-sm border-b border-slate-100 last:border-0"><span className="text-slate-500">{k}</span><span className="font-medium text-slate-800 text-end">{v}</span></div>;
+
 function CompanyModal({ id, onClose, toast }) {
   const { t, lang } = useI18n();
   const { data, loading, error, reload } = useQuery(`/platform/companies/${id}`);
@@ -102,7 +104,6 @@ function CompanyModal({ id, onClose, toast }) {
     // open the company in a new tab with its own session (sessionStorage is per tab)
     const w = window.open('/', '_blank'); if (w) { w.addEventListener('load', () => { try { w.sessionStorage.setItem('cw_token', d.token); w.localStorage.removeItem('cw_token'); w.location.href = '/'; } catch { /* ignore */ } }); }
   };
-  const Row = ({ k, v }) => <div className="flex justify-between gap-3 py-1 text-sm border-b border-slate-100 last:border-0"><span className="text-slate-500">{k}</span><span className="font-medium text-slate-800 text-end">{v}</span></div>;
   return (
     <Modal open onClose={onClose} title={data ? `${data.company.name} · ${data.company.code}` : t('platform.company')} size="xl">
       {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : (
@@ -270,6 +271,10 @@ function Orders() {
 async function openReceipt(id) { const r = await api.get(`/platform/orders/${id}/receipt`, { responseType: 'blob' }); window.open(URL.createObjectURL(r.data), '_blank'); }
 
 // ───────────────────────── Settings ─────────────────────────
+// Defined at module level (not inside the page) so React keeps the inputs mounted between keystrokes
+function Sec({ k, title, children, hint, busy, save, t }) {
+  return <div className="card p-5"><div className="flex items-center justify-between mb-3"><div><h3 className="font-semibold text-navy-900">{title}</h3>{hint && <p className="text-xs text-slate-500">{hint}</p>}</div><button className="btn-primary" disabled={busy === k} onClick={() => save(k)}>{busy === k ? <Spinner /> : <Save size={14} />}{t('common.save')}</button></div><div className="grid sm:grid-cols-2 gap-3">{children}</div></div>;
+}
 function PlatformSettings() {
   const { t } = useI18n(); const toast = useToast();
   const { data, loading, error, reload } = useQuery('/platform/settings');
@@ -279,11 +284,10 @@ function PlatformSettings() {
   const save = async (key) => { setBusy(key); try { const { data: d } = await api.put(`/platform/settings/${key}`, s[key]); setS({ ...s, [key]: d }); toast.success(t('common.saved')); } catch (e) { toast.error(e.message); } finally { setBusy(null); } };
   const upd = (key, patch) => setS({ ...s, [key]: { ...s[key], ...patch } });
   if (loading || !s) return <Loading />; if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const Sec = ({ k, title, children, hint }) => <div className="card p-5"><div className="flex items-center justify-between mb-3"><div><h3 className="font-semibold text-navy-900">{title}</h3>{hint && <p className="text-xs text-slate-500">{hint}</p>}</div><button className="btn-primary" disabled={busy === k} onClick={() => save(k)}>{busy === k ? <Spinner /> : <Save size={14} />}{t('common.save')}</button></div><div className="grid sm:grid-cols-2 gap-3">{children}</div></div>;
   const p = s.platform;
   return (
     <div className="space-y-5">
-      <Sec k="platform" title={t('platform.settings.general')}>
+      <Sec k="platform" busy={busy} save={save} t={t} title={t('platform.settings.general')}>
         <Field label={t('platform.settings.name')}><Input value={p.name} onChange={(e) => upd('platform', { name: e.target.value })} /></Field>
         <Field label={t('platform.settings.nameAr')}><Input dir="rtl" value={p.nameAr || ''} onChange={(e) => upd('platform', { nameAr: e.target.value })} /></Field>
         <Field label={t('platform.settings.supportEmail')}><Input dir="ltr" value={p.supportEmail || ''} onChange={(e) => upd('platform', { supportEmail: e.target.value })} /></Field>
@@ -305,7 +309,7 @@ function PlatformSettings() {
         <Field label={t('platform.settings.terms')}><Textarea rows={4} value={p.terms || ''} onChange={(e) => upd('platform', { terms: e.target.value })} /></Field>
         <Field label={t('platform.settings.termsAr')}><Textarea dir="rtl" rows={4} value={p.termsAr || ''} onChange={(e) => upd('platform', { termsAr: e.target.value })} /></Field>
       </Sec>
-      <Sec k="sms" title={t('platform.settings.sms')} hint={t('platform.settings.smsHint')}>
+      <Sec k="sms" busy={busy} save={save} t={t} title={t('platform.settings.sms')} hint={t('platform.settings.smsHint')}>
         <Field label={t('settings.smsProvider')}><Select value={s.sms.provider} onChange={(e) => upd('sms', { provider: e.target.value })}><option value="none">—</option><option value="smsmisr">SMS Misr</option><option value="generic">Generic HTTP</option></Select></Field>
         <Field label={t('settings.smsEnv')}><Select value={s.sms.environment} onChange={(e) => upd('sms', { environment: e.target.value })}><option value="live">Live</option><option value="test">Test</option></Select></Field>
         <Field label="Username"><Input dir="ltr" autoComplete="off" value={s.sms.username || ''} onChange={(e) => upd('sms', { username: e.target.value })} /></Field>
@@ -314,7 +318,7 @@ function PlatformSettings() {
         <Field label={t('settings.otpTemplate')}><Input dir="ltr" value={s.sms.otpTemplate || ''} onChange={(e) => upd('sms', { otpTemplate: e.target.value })} /></Field>
         <div className="sm:col-span-2 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3"><Field label={t('settings.smsTestTo')}><Input dir="ltr" value={testMobile} onChange={(e) => setTestMobile(e.target.value)} className="w-48" /></Field><button className="btn-secondary" disabled={!testMobile} onClick={async () => { try { const { data: d } = await api.post('/platform/settings/sms/test', { mobile: testMobile }); setTestRes(d.status); } catch (e) { setTestRes(e.message); } }}><Send size={14} />{t('settings.smsTest')}</button>{testRes && <span className="text-sm text-slate-600">{String(testRes)}</span>}</div>
       </Sec>
-      <Sec k="email" title={t('platform.settings.email')} hint={t('platform.settings.emailHint')}>
+      <Sec k="email" busy={busy} save={save} t={t} title={t('platform.settings.email')} hint={t('platform.settings.emailHint')}>
         <Field label={t('settings.smtpHost')}><Input dir="ltr" value={s.email.host || ''} onChange={(e) => upd('email', { host: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3"><Field label={t('settings.smtpPort')}><Input dir="ltr" type="number" value={s.email.port} onChange={(e) => upd('email', { port: Number(e.target.value) })} /></Field><Field label={t('settings.smtpSecure')}><label className="inline-flex items-center gap-2 mt-2 text-sm"><input type="checkbox" checked={!!s.email.secure} onChange={(e) => upd('email', { secure: e.target.checked, port: e.target.checked ? 465 : 587 })} />SSL</label></Field></div>
         <Field label={t('settings.smtpUser')}><Input dir="ltr" autoComplete="off" value={s.email.user || ''} onChange={(e) => upd('email', { user: e.target.value })} /></Field>
