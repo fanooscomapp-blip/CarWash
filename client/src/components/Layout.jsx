@@ -47,7 +47,7 @@ function Sidebar({ onNavigate }) {
         <LogoMark size={36} tone="white" />
         <div className="min-w-0"><p className="truncate text-sm font-semibold leading-tight">{company?.name || t('app.name')}</p><p className="text-[11px] text-slate-400">{t('app.name')}</p></div>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 no-scrollbar">
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 sidebar-scroll">
         {NAV.map((g) => {
           const items = g.items.filter((i) => (i.platform ? !!user?.isPlatformAdmin : can(i.perm)) && (!i.saas || saas?.saas));
           if (!items.length) return null;
