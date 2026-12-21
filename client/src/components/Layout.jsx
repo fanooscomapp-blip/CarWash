@@ -47,7 +47,7 @@ function Sidebar({ onNavigate }) {
         <LogoMark size={36} tone="white" />
         <div className="min-w-0"><p className="truncate text-sm font-semibold leading-tight">{company?.name || t('app.name')}</p><p className="text-[11px] text-slate-400">{t('app.name')}</p></div>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 no-scrollbar">
         {NAV.map((g) => {
           const items = g.items.filter((i) => (i.platform ? !!user?.isPlatformAdmin : can(i.perm)) && (!i.saas || saas?.saas));
           if (!items.length) return null;
@@ -120,8 +120,10 @@ export default function Layout() {
   const menuRef = useRef();
   useEffect(() => { const onDoc = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); }; document.addEventListener('mousedown', onDoc); return () => document.removeEventListener('mousedown', onDoc); }, []);
   return (
-    <div className="flex min-h-screen">
-      <div className="hidden lg:block shrink-0 sticky top-0 h-screen self-start"><Sidebar /></div>
+    // The content column is the scroller (not the document): one scrollbar, at the content's outer edge in both
+    // directions (far right in LTR, far left in RTL), never next to the sidebar.
+    <div className="flex h-screen overflow-hidden">
+      <div className="hidden lg:block shrink-0 h-full"><Sidebar /></div>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-navy-950/60" onClick={() => setMobileOpen(false)} />
@@ -129,7 +131,7 @@ export default function Layout() {
           <button onClick={() => setMobileOpen(false)} className="absolute top-4 end-4 text-white"><X /></button>
         </div>
       )}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-y-auto overflow-x-hidden" id="app-scroll">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6">
           <button className="btn-ghost p-2 lg:hidden" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
           <div className="flex-1" />
