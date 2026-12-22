@@ -196,11 +196,13 @@ router.post('/orders/:id/reject', wrap(async (req, res) => {
 }));
 
 // ───────────────────────── Platform settings ─────────────────────────
+// Secrets are never echoed back to the browser; the UI shows a mask and sends it back unchanged when untouched.
+const MASK = '••••••••';
+const SECRET_FIELDS = [['sms', 'password'], ['sms', 'apiKey'], ['email', 'password'], ['platform', 'turnstileSecret']];
 router.get('/settings', wrap(async (_req, res) => {
   const out = {};
   for (const k of Object.keys(PLATFORM_DEFAULTS)) out[k] = await getPlatformSetting(k);
-  if (out.sms?.password) out.sms.password = '••••••••';
-  if (out.email?.password) out.email.password = '••••••••';
+  for (const [k, f] of SECRET_FIELDS) if (out[k]?.[f]) out[k][f] = MASK;
   res.json(out);
 }));
 router.put('/settings/:key', wrap(async (req, res) => {
@@ -208,12 +210,12 @@ router.put('/settings/:key', wrap(async (req, res) => {
   if (!PLATFORM_DEFAULTS[key]) throw notFound('Setting');
   const before = await getPlatformSetting(key);
   const value = { ...req.body };
-  if (value.password?.startsWith('••••')) value.password = before.password;
+  for (const [k, f] of SECRET_FIELDS) if (k === key && typeof value[f] === 'string' && value[f].startsWith('••••')) value[f] = before[f]; // mask echoed back → keep stored secret
   if (key === 'sms') value.configured = smsConfigured({ ...before, ...value });
   if (key === 'email') value.configured = emailConfigured({ ...before, ...value });
   const saved = await setPlatformSetting(key, value);
   await plog(req, 'settings', 'platform_settings', null, { key });
-  const out = { ...saved }; if (out.password) out.password = '••••••••';
+  const out = { ...saved }; for (const [k, f] of SECRET_FIELDS) if (k === key && out[f]) out[f] = MASK;
   res.json(out);
 }));
 router.post('/settings/email/test', wrap(async (req, res) => {

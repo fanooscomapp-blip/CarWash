@@ -41,6 +41,14 @@ export async function storeUpload(tempPath, key, mimeType) {
 }
 
 // Streams a stored file to an Express response (callers have already checked permissions).
+// User-uploaded files are rendered in a sandbox: no scripts, no same-origin access even if a crafted PDF/SVG slipped through.
+function hardenFileResponse(res, key) {
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `inline; filename="${path.basename(key).replace(/[^\w.-]/g, '_')}"`);
+}
+
 export async function sendStored(res, key, mimeType) {
   key = safeKey(key);
   if (mode === 's3') {
@@ -49,14 +57,14 @@ export async function sendStored(res, key, mimeType) {
     catch (e) { if (e?.$metadata?.httpStatusCode === 404 || e?.name === 'NoSuchKey') throw notFound('File'); throw e; }
     res.setHeader('Content-Type', mimeType || obj.ContentType || 'application/octet-stream');
     if (obj.ContentLength) res.setHeader('Content-Length', obj.ContentLength);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    hardenFileResponse(res, key);
     await pipeline(obj.Body, res);
     return;
   }
   const abs = path.resolve(config.uploadsDir, key);
   if (!abs.startsWith(path.resolve(config.uploadsDir)) || !fs.existsSync(abs)) throw notFound('File');
   if (mimeType) res.type(mimeType);
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  hardenFileResponse(res, key);
   res.sendFile(abs);
 }
 

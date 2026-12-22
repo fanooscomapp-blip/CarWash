@@ -18,9 +18,14 @@ import crypto from 'node:crypto';
 const router = Router();
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts, try again later' } } });
 
+// Second limiter keyed by account, so a distributed attacker cannot try 20 passwords per IP against one e-mail indefinitely
+const accountLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `acct:${String(req.body?.email || '').toLowerCase().trim()}`, skip: (req) => !req.body?.email,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts for this account, try again in 15 minutes' } } });
+
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), remember: z.boolean().optional().default(false) });
 
-router.post('/login', loginLimiter, wrap(async (req, res) => {
+router.post('/login', loginLimiter, accountLimiter, wrap(async (req, res) => {
   const { email, password, remember } = loginSchema.parse(req.body);
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, email.toLowerCase()), with: { role: true, staffCompounds: true } });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw unauthorized('Invalid email or password');

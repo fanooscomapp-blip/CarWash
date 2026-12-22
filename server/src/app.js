@@ -37,15 +37,38 @@ import reportsRouter from './routes/reports.js';
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        'default-src': ["'self'"],
+        'base-uri': ["'self'"],
+        'object-src': ["'none'"],
+        'frame-ancestors': ["'self'"],
+        'form-action': ["'self'"],
+        'script-src': ["'self'", 'https://challenges.cloudflare.com'],
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        'img-src': ["'self'", 'data:', 'blob:'],
+        'media-src': ["'self'", 'blob:'],
+        'connect-src': ["'self'", 'https://challenges.cloudflare.com'],
+        'frame-src': ['https://challenges.cloudflare.com'],
+        'worker-src': ["'self'", 'blob:'],
+        'manifest-src': ["'self'"],
+        ...(config.env === 'production' ? { 'upgrade-insecure-requests': [] } : {}),
+      },
+    },
+  }));
   // Allowed origins: CORS_ORIGIN list + the platform domain (PLATFORM_DOMAIN) + same-origin requests (the SPA is served by this server)
   const allowed = new Set([...config.corsOrigin.split(','), ...(process.env.PLATFORM_DOMAIN ? [`https://${process.env.PLATFORM_DOMAIN}`, `https://www.${process.env.PLATFORM_DOMAIN}`] : [])].map((s) => s.trim()).filter(Boolean));
-  app.use(cors({ credentials: true, origin: (origin, cb) => cb(null, !origin || allowed.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) }));
-  app.use((req, _res, next) => { // same-site: the page was served by us → allow its origin too
-    const o = req.headers.origin; const host = req.headers['x-forwarded-host'] || req.headers.host;
-    if (o && host && o.replace(/^https?:\/\//, '') === host) allowed.add(o);
-    next();
-  });
+  app.use((req, res, next) => cors({ credentials: true, origin: (origin, cb) => {
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const sameSite = origin && host && origin.replace(/^https?:\/\//, '') === host; // the SPA served by this very host
+    cb(null, !origin || sameSite || allowed.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+  } })(req, res, next));
+
   app.use(express.json({ limit: '2mb' }));
   if (config.env !== 'test') app.use(morgan(config.env === 'production' ? 'combined' : 'dev'));
 
