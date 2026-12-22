@@ -57,3 +57,30 @@ html[dir="rtl"] body { font-family: var(--font-arabic); }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .fade-in { animation: fade-in 0.18s ease-out; }
+
+/* Landing illustrations */
+@keyframes la-bubble { 0% { transform: translateY(0) scale(1); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-70px) scale(1.4); opacity: 0; } }
+@keyframes la-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes la-arm { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
+@keyframes la-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.92); } 12% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes la-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes la-pulse { 0%, 100% { transform: scale(1); opacity: 0.25; } 50% { transform: scale(1.12); opacity: 0.4; } }
+@keyframes la-grow { from { width: 0; } }
+@keyframes la-tick { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes la-slide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.la-bubble { animation: la-bubble 2.8s ease-out infinite; }
+.la-twinkle { animation: la-twinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.la-arm { animation: la-arm 0.9s ease-in-out infinite; }
+.la-pop { animation: la-pop 6s ease-in-out infinite; }
+.la-float { animation: la-float 4s ease-in-out infinite; }
+.la-pulse { animation: la-pulse 5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.la-grow { animation: la-grow 1.6s ease-out both; }
+.la-tick { animation: la-tick 0.6s ease-out both; }
+.la-slide { animation: la-slide 0.6s ease-out both; }
+.la-reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.la-reveal.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .la-bubble, .la-twinkle, .la-arm, .la-pop, .la-float, .la-pulse, .la-grow, .la-tick, .la-slide { animation: none !important; }
+  .la-pop { opacity: 1; } .la-slide { opacity: 1; }
+  .la-reveal { opacity: 1; transform: none; transition: none; }
+}

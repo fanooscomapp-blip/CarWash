@@ -26,6 +26,13 @@ export default {
     step1: 'Transfer the total via InstaPay', step2: 'Upload the transfer screenshot', uploadReceipt: 'Click to attach the receipt (image or PDF)', reference: 'Transfer reference (optional)', referenceHint: 'e.g. InstaPay reference number', reviewNote: 'Orders are reviewed within one business day. You will see a notification when it is applied.',
   },
   landing: {
+    sceneWashed: 'Your car was washed', scenePhotos: '2 photos', sceneToday: 'Today', sceneDone: 'done',
+    mockUnit: 'Unit · plate', mockActive: 'Active', mockPlan: 'Daily plan', mockDaysLeft: '{n} days left', mockReceipt: 'Renewal receipt received', mockApproved: 'Approved',
+    mockToday: "Today's route", mockRoute: 'Block A', mockDone: 'Done · 2 photos', mockInProgress: 'Washing now', mockPending: 'Up next', mockTakePhoto: 'Take before photo',
+    smsReminder: 'Reminder: your car-wash subscription for B-204 ends in 3 days. Renew: tls.eg/r/8k2', smsCode: 'Your login code is 4821. Valid 5 minutes.', smsDone: 'Done ✓ Your car ABC 1234 was washed today at 07:42.',
+    forTitle: 'Built for', for1: 'Compound car-wash operators', for1Text: 'Daily or weekly washes for residents’ cars inside gated compounds.', for2: 'Mobile car-wash companies', for2Text: 'Teams that visit several compounds or offices on a route.', for3: 'Parking & facility managers', for3Text: 'Garages and facilities that sell washing as a subscription add-on.',
+    footTagline: 'Subscriptions, washers and owners — one simple system for compound car-wash operations.', footProduct: 'Product', footHelp: 'Help', footContact: 'Contact', footFeatures: 'Features', footHelpCenter: 'Help center', footSignup: 'Create account', footMadeFor: 'Made for Egypt & the Gulf', footRights: 'All rights reserved.',
+    ctaButton: 'Create your free account',
     howText: 'Four steps — from the owner’s phone to your dashboard. Press a step or just watch.', 
     badgeNoCard: 'No credit card', badgeAll: '{days} days, every feature', badgeMinutes: 'Set up in minutes', pricingFoot: 'Every plan starts with a free {days}-day trial — no card, cancel any time. Prices in EGP per month; extra SMS credits can be bought any time.',
     pricing: 'Pricing', startTrial: 'Start free trial', startTrialDays: 'Start your {days}-day free trial', howItWorks: 'How it works', noCard: 'No credit card needed. Every feature is included during the trial.',

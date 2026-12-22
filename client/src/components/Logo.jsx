@@ -29,7 +29,7 @@ export default function Logo({ size = 36, tone = 'color', showText = true, stack
     <span className={`inline-flex ${stacked ? 'flex-col items-center gap-2' : 'items-center gap-2.5'} ${className}`} dir="ltr">
       <LogoMark size={size} tone={tone} />
       {showText && (
-        <span className={`leading-none ${stacked ? 'text-center' : ''}`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+        <span className={`leading-none whitespace-nowrap ${stacked ? "text-center" : ""}`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
           <span className={`font-extrabold tracking-tight ${navy}`} style={{ fontSize: fs }}>TalentLink</span>
           <span className={`font-medium ${cyan}`} style={{ fontSize: fs }}> Service</span>
           {sub && <span className="block text-[11px] font-medium text-slate-400 mt-1">{sub}</span>}
