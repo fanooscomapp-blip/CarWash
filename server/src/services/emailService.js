@@ -17,11 +17,11 @@ function transporter(cfg) {
 
 /** Sends one email. Returns { ok, messageId?, error? } — never throws. */
 export async function effectiveEmailConfig(companyId) {
-  if (companyId) {
-    const st = await companyState(companyId);
-    if (!st.saas) return getSetting(companyId, 'email');
-  }
-  return { ...(await getPlatformSetting('email')), managedByPlatform: true };
+  const p = await getPlatformSetting('email');
+  if (emailConfigured(p) || !companyId) return { ...p, managedByPlatform: true };
+  const st = await companyState(companyId);
+  if (st.saas) return { ...p, managedByPlatform: true };
+  return getSetting(companyId, 'email'); // legacy fallback
 }
 
 /** companyId null → platform mail (signup/onboarding). */

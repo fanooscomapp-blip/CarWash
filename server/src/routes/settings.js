@@ -18,7 +18,7 @@ const router = Router();
 router.get('/', requirePermission('settings.manage'), wrap(async (req, res) => {
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, req.companyId) });
   const st = await companyState(req.companyId);
-  const managed = { sms: st.saas, email: st.saas }; // SaaS companies never configure providers themselves
+  const managed = { sms: true, email: true }; // providers are configured once, in Platform → Settings
   res.json({ company, settings: maskSecrets(await getAllSettings(req.companyId)), saas: st.saas, managed });
 }));
 

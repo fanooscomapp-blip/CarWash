@@ -12,6 +12,16 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 export async function verificationRequired() { return emailConfigured(await getPlatformSetting('email')); }
 
+/** True when this user may use the app: verified, not an admin, self-hosted company, or verification not enforced. */
+export async function isEffectivelyVerified(user) {
+  if (!user || user.emailVerifiedAt || user.emailVerified === true) return true;
+  if (user.userType !== 'admin') return true;
+  const { companyState } = await import('./saasService.js');
+  const st = await companyState(user.companyId);
+  if (!st.saas) return true;
+  return !(await verificationRequired());
+}
+
 export async function sendVerification(userId) {
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!user || user.emailVerifiedAt) return { ok: true, skipped: true };

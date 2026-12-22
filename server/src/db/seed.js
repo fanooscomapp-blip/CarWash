@@ -49,7 +49,7 @@ export async function provisionCompany({ name, nameAr, code, currency = 'EGP', t
       const [r] = await t.insert(schema.roles).values({ companyId: company.id, name: rname, description: def.description, permissions: def.permissions, isSystem: true }).returning();
       roleRows[rname] = r;
     }
-    const [admin] = await t.insert(schema.users).values({ companyId: company.id, roleId: roleRows['Super Admin'].id, name: adminName, email: adminEmail.toLowerCase(), mobile: adminMobile || null, passwordHash: await bcrypt.hash(adminPassword, 10), userType: 'admin', dateJoined: today() }).returning();
+    const [admin] = await t.insert(schema.users).values({ companyId: company.id, roleId: roleRows['Super Admin'].id, name: adminName, email: adminEmail.toLowerCase(), mobile: adminMobile || null, passwordHash: await bcrypt.hash(adminPassword, 10), userType: 'admin', dateJoined: today(), emailVerifiedAt: new Date() }).returning();
     await t.insert(schema.smsTemplates).values(SMS_TEMPLATES.map(([key, lang, body]) => ({ companyId: company.id, key, lang, body })));
     if (payment) await t.insert(schema.settings).values([{ companyId: company.id, key: 'payment', value: payment }]);
     await t.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'system', action: auditAction, entityType: 'company', entityId: company.id });

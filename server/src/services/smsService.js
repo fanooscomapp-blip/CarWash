@@ -67,9 +67,11 @@ async function sendViaGeneric(cfg, { to, body }) {
 
 /** SaaS companies send through the platform's provider when it is configured; otherwise (self-hosted) their own settings. */
 export async function effectiveSmsConfig(companyId) {
+  const p = await getPlatformSetting('sms');
+  if (isConfigured(p)) return { ...p, managedByPlatform: true };
   const st = await companyState(companyId);
-  if (st.saas) return { ...(await getPlatformSetting('sms')), managedByPlatform: true };
-  return getSetting(companyId, 'sms');
+  if (st.saas) return { ...p, managedByPlatform: true };
+  return getSetting(companyId, 'sms'); // legacy self-hosted install that never set platform providers
 }
 
 export function isConfigured(cfg) {

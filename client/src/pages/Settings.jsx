@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Save, AlertTriangle, CheckCircle2, Send, ShieldCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Save, AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useQuery } from '../lib/hooks.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
-import { PageHeader, Loading, ErrorBox, Field, Input, Select, Textarea, Spinner, useToast, DaysPicker, Toggle } from '../components/ui.jsx';
+import { PageHeader, Loading, ErrorBox, Field, Input, Select, Textarea, Spinner, useToast, DaysPicker, Toggle, Tabs } from '../components/ui.jsx';
 
 function Section({ title, children, onSave, busy }) {
   const t = useI18n().t;
@@ -19,14 +20,11 @@ function Section({ title, children, onSave, busy }) {
 const TIMEZONES = ['Africa/Cairo', 'Asia/Amman', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Europe/London', 'UTC'];
 
 export default function SettingsPage() {
-  const { t } = useI18n(); const { setCompany } = useAuth(); const toast = useToast();
+  const { t } = useI18n(); const { setCompany, user } = useAuth(); const toast = useToast();
   const { data, loading, error, reload } = useQuery('/admin/settings');
+  const [sp, setSp] = useSearchParams(); const tab = sp.get('tab') || 'company'; const setTab = (v) => { const n = new URLSearchParams(sp); n.set('tab', v); setSp(n, { replace: true }); };
   const [s, setS] = useState(null); const [company, setCompanyForm] = useState(null); const [busy, setBusy] = useState({});
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
-  const [testMobile, setTestMobile] = useState('');
-  const [testEmail, setTestEmail] = useState(''); const [emailBusy, setEmailBusy] = useState(false); const [emailResult, setEmailResult] = useState(null);
-  const sendTestEmail = async () => { setEmailBusy(true); setEmailResult(null); try { const { data: d } = await api.post('/admin/settings/email/test', { to: testEmail }); setEmailResult(d); } catch (e) { setEmailResult({ ok: false, error: e.message }); } finally { setEmailBusy(false); } }; const [testBusy, setTestBusy] = useState(false); const [testResult, setTestResult] = useState(null);
-  const sendTest = async (otp = false) => { setTestBusy(true); setTestResult(null); try { const { data: d } = await api.post('/admin/settings/sms/test', { mobile: testMobile, otp }); setTestResult(d); } catch (e) { toast.error(e.message); } finally { setTestBusy(false); } };
   useEffect(() => { if (data) { setS(data.settings); setCompanyForm(data.company); } }, [data]);
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!s || !company) return <Loading />;
@@ -39,9 +37,9 @@ export default function SettingsPage() {
   const parseList = (str) => str.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
   const changePw = async (e) => { e.preventDefault(); try { await api.post('/auth/change-password', pw); toast.success(t('common.success')); setPw({ currentPassword: '', newPassword: '' }); } catch (err) { toast.error(err.message); } };
 
-  return (
-    <div className="fade-in max-w-5xl space-y-5">
-      <PageHeader title={t('settings.title')} />
+  const TABS = [['company', ['company', 'general']], ['owners', ['portal', 'payment', 'otp']], ['operations', ['assignment', 'outcomes', 'photos']], ['notifications', ['notifications']], ['account', []]];
+  const render = {
+    company: (
       <Section title={t('settings.company')} busy={busy.company} onSave={() => save('company', company, (d) => setCompany(d))}>
         <Field label={t('settings.companyName')}><Input value={company.name} onChange={(e) => setCompanyForm({ ...company, name: e.target.value })} /></Field>
         <Field label={t('settings.companyNameAr')}><Input dir="rtl" value={company.nameAr || ''} onChange={(e) => setCompanyForm({ ...company, nameAr: e.target.value })} /></Field>
@@ -56,14 +54,16 @@ export default function SettingsPage() {
         </div>
         <Field label={t('settings.dateFormat')}><Select value={company.dateFormat} onChange={(e) => setCompanyForm({ ...company, dateFormat: e.target.value })}>{['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'].map((f) => <option key={f}>{f}</option>)}</Select></Field>
       </Section>
-
+    ),
+    general: (
       <Section title={t('settings.general')} busy={busy.general} onSave={() => save('general', s.general)}>
         <Field label={t('settings.expiringSoonDays')}><Input type="number" min="1" max="90" value={s.general.expiringSoonDays} onChange={(e) => upd('general', { expiringSoonDays: Number(e.target.value) })} /></Field>
         <Field label={t('settings.dayStartHour')} hint={t('settings.dayStartHourHint')}><Input type="number" min="0" max="12" value={s.general.dayStartHour ?? 6} onChange={(e) => upd('general', { dayStartHour: Number(e.target.value) })} /></Field>
         <Field label={t('settings.weekStartsOn')}><Select value={s.general.weekStartsOn} onChange={(e) => upd('general', { weekStartsOn: Number(e.target.value) })}>{t('common.weekdays').map((d, i) => <option key={i} value={i}>{d}</option>)}</Select></Field>
         <Field label={t('settings.defaultWashingDays')} className="sm:col-span-2"><DaysPicker value={s.general.defaultWashingDays} onChange={(v) => upd('general', { defaultWashingDays: v })} /></Field>
       </Section>
-
+    ),
+    payment: (
       <Section title={t('settings.payment')} busy={busy.payment} onSave={() => save('payment', s.payment)}>
         <Field label={t('settings.paymentMethod')}><Select value={s.payment.method} onChange={(e) => upd('payment', { method: e.target.value })}><option value="instapay">InstaPay</option><option value="bank">{t('settings.bankTransfer')}</option><option value="cash_only">{t('settings.cashOnly')}</option></Select></Field>
         <div />
@@ -79,52 +79,8 @@ export default function SettingsPage() {
           <Field label={t('settings.accountNumber')}><Input dir="ltr" value={s.bank.accountNumber} onChange={(e) => upd('bank', { accountNumber: e.target.value })} onBlur={() => save('bank', s.bank)} /></Field>
         </>}
       </Section>
-
-      {data.managed?.email ? <div className="card p-5 flex items-start gap-3"><ShieldCheck size={20} className="text-emerald-600 mt-0.5" /><div><h3 className="font-semibold text-navy-900">{t('settings.email')}</h3><p className="text-sm text-slate-600 mt-1">{t('settings.managedByPlatform')}</p></div></div> : <>
-      <Section title={t('settings.email')} busy={busy.email} onSave={() => save('email', { host: s.email.host, port: s.email.port, secure: s.email.secure, user: s.email.user, password: s.email.password, from: s.email.from, fromName: s.email.fromName }, (d) => upd('email', d))}>
-        <div className={`sm:col-span-2 flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${s.email.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}`}>{s.email.configured ? t('settings.emailConfigured') : t('settings.emailNotConfigured')}</div>
-        <p className="sm:col-span-2 text-xs text-slate-500">{t('settings.emailHint')}</p>
-        <Field label={t('settings.smtpHost')}><Input dir="ltr" value={s.email.host} onChange={(e) => upd('email', { host: e.target.value })} placeholder="smtp.gmail.com" /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('settings.smtpPort')}><Input dir="ltr" type="number" value={s.email.port} onChange={(e) => upd('email', { port: Number(e.target.value) })} /></Field>
-          <Field label={t('settings.smtpSecure')}><label className="inline-flex items-center gap-2 mt-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!!s.email.secure} onChange={(e) => upd('email', { secure: e.target.checked, port: e.target.checked ? 465 : 587 })} />SSL</label></Field>
-        </div>
-        <Field label={t('settings.smtpUser')}><Input dir="ltr" autoComplete="off" value={s.email.user} onChange={(e) => upd('email', { user: e.target.value })} /></Field>
-        <Field label={t('settings.smtpPassword')}><Input dir="ltr" type="password" autoComplete="new-password" value={s.email.password} onChange={(e) => upd('email', { password: e.target.value })} /></Field>
-        <Field label={t('settings.fromEmail')}><Input dir="ltr" type="email" value={s.email.from} onChange={(e) => upd('email', { from: e.target.value })} placeholder="noreply@yourdomain.com" /></Field>
-        <Field label={t('settings.fromName')}><Input value={s.email.fromName} onChange={(e) => upd('email', { fromName: e.target.value })} /></Field>
-        <div className="sm:col-span-2 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
-          <Field label={t('settings.emailTestTo')}><Input dir="ltr" type="email" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} className="w-64" /></Field>
-          <button type="button" className="btn-secondary" disabled={!testEmail || emailBusy || !s.email.configured} onClick={sendTestEmail}>{emailBusy ? <Spinner /> : <Send size={14} />}{t('settings.emailTest')}</button>
-          {emailResult && <span className={`text-sm ${emailResult.ok ? 'text-emerald-700' : 'text-red-600'}`}>{emailResult.ok ? '✓ ' + t('settings.emailSent') : '✗ ' + (emailResult.error || '')}</span>}
-        </div>
-      </Section></>}
-      {data.managed?.sms ? <div className="card p-5 flex items-start gap-3"><ShieldCheck size={20} className="text-emerald-600 mt-0.5" /><div><h3 className="font-semibold text-navy-900">{t('settings.sms')}</h3><p className="text-sm text-slate-600 mt-1">{t('settings.managedByPlatform')}</p></div></div> : <>
-      <Section title={t('settings.sms')} busy={busy.sms} onSave={() => save('sms', { provider: s.sms.provider, username: s.sms.username, password: s.sms.password, senderId: s.sms.senderId, environment: s.sms.environment, apiUrl: s.sms.apiUrl, apiKey: s.sms.apiKey, defaultLang: s.sms.defaultLang, otpTemplate: s.sms.otpTemplate || '' }, (d) => upd('sms', d))}>
-        <div className={`sm:col-span-2 flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${s.sms.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}`}>{s.sms.configured ? <CheckCircle2 size={16} className="mt-0.5" /> : <AlertTriangle size={16} className="mt-0.5" />}{s.sms.configured ? t('settings.smsConfigured') : t('settings.smsNotConfigured')}</div>
-        <Field label={t('settings.smsProvider')}><Select value={s.sms.provider} onChange={(e) => upd('sms', { provider: e.target.value })}><option value="none">{t('common.none')}</option><option value="smsmisr">SMS Misr</option><option value="generic">{t('settings.smsGeneric')}</option></Select></Field>
-        <Field label={t('settings.smsLang')}><Select value={s.sms.defaultLang} onChange={(e) => upd('sms', { defaultLang: e.target.value })}><option value="ar">العربية</option><option value="en">English</option></Select></Field>
-        {s.sms.provider === 'smsmisr' && <>
-          <Field label="Username"><Input dir="ltr" autoComplete="off" value={s.sms.username} onChange={(e) => upd('sms', { username: e.target.value })} /></Field>
-          <Field label="Password / Token"><Input dir="ltr" type="password" autoComplete="new-password" value={s.sms.password} onChange={(e) => upd('sms', { password: e.target.value })} /></Field>
-          <Field label="Sender ID" hint={t('settings.senderHint')} ><Input dir="ltr" value={s.sms.senderId} onChange={(e) => upd('sms', { senderId: e.target.value })} /></Field>
-          <Field label={t('settings.smsEnv')}><Select value={s.sms.environment} onChange={(e) => upd('sms', { environment: e.target.value })}><option value="live">Live</option><option value="test">Test</option></Select></Field>
-          <Field label={t('settings.otpTemplate')} hint={t('settings.otpTemplateHint')} className="sm:col-span-2"><Input dir="ltr" autoComplete="off" value={s.sms.otpTemplate || ''} onChange={(e) => upd('sms', { otpTemplate: e.target.value })} placeholder="e.g. 1a2b3c4d-....." /></Field>
-        </>}
-        {s.sms.provider === 'generic' && <>
-          <Field label={t('settings.smsApiUrl')}><Input dir="ltr" value={s.sms.apiUrl} onChange={(e) => upd('sms', { apiUrl: e.target.value })} /></Field>
-          <Field label={t('settings.smsApiKey')}><Input dir="ltr" type="password" autoComplete="off" value={s.sms.apiKey} onChange={(e) => upd('sms', { apiKey: e.target.value })} /></Field>
-          <Field label="Sender ID"><Input dir="ltr" value={s.sms.senderId} onChange={(e) => upd('sms', { senderId: e.target.value })} /></Field>
-        </>}
-        <div className="sm:col-span-2 flex flex-wrap items-end gap-2 rounded-lg border border-dashed border-slate-300 p-3">
-          <Field label={t('settings.smsTestTo')} className="flex-1 min-w-48"><Input dir="ltr" value={testMobile} onChange={(e) => setTestMobile(e.target.value)} placeholder="01xxxxxxxxx" /></Field>
-          <button type="button" className="btn-secondary" disabled={!testMobile || testBusy} onClick={() => sendTest(false)}>{testBusy ? <Spinner /> : <Send size={14} />}{t('settings.smsTest')}</button>
-          <button type="button" className="btn-secondary" disabled={!testMobile || testBusy} onClick={() => sendTest(true)}>{testBusy ? <Spinner /> : <Send size={14} />}{t('settings.smsTestOtp')}</button>
-          {testResult && <p className={`basis-full text-sm ${testResult.status === 'sent' ? 'text-emerald-700' : 'text-red-600'}`}>{t(`sms.status_${testResult.status}`)}{testResult.providerResponse?.codeMeaning ? ` — ${testResult.providerResponse.codeMeaning}` : testResult.providerResponse?.error ? ` — ${testResult.providerResponse.error}` : testResult.providerResponse?.reason ? ` — ${testResult.providerResponse.reason}` : ''}</p>}
-        </div>
-        <p className="sm:col-span-2 text-xs text-slate-500">{t('settings.smsTestHint')}</p>
-      </Section>
-
+    ),
+    portal: (
       <Section title={t('settings.portal')} busy={busy.portal} onSave={() => save('portal', s.portal)}>
         <Field label={t('settings.portalBaseUrl')} hint={t('settings.portalBaseUrlHint')} className="sm:col-span-2"><Input dir="ltr" value={s.portal.baseUrl} onChange={(e) => upd('portal', { baseUrl: e.target.value })} placeholder={window.location.origin} /></Field>
         <Field label={t('settings.linkValidDays')}><Input type="number" min="1" max="365" value={s.portal.linkValidDays} onChange={(e) => upd('portal', { linkValidDays: Number(e.target.value) })} /></Field>
@@ -133,8 +89,9 @@ export default function SettingsPage() {
         <Field label={t('settings.contactPhone')} hint={t('settings.contactHint')}><Input dir="ltr" value={s.portal.contactPhone || ''} onChange={(e) => upd('portal', { contactPhone: e.target.value })} placeholder="01xxxxxxxxx" /></Field>
         <Field label={t('settings.contactWhatsapp')}><Input dir="ltr" value={s.portal.contactWhatsapp || ''} onChange={(e) => upd('portal', { contactWhatsapp: e.target.value })} placeholder="01xxxxxxxxx" /></Field>
         <Field label={t('settings.joinMaxPerHour')}><Input type="number" min="1" max="100" value={s.portal.joinMaxPerHour ?? 5} onChange={(e) => upd('portal', { joinMaxPerHour: Number(e.target.value) })} /></Field>
-      </Section></>}
-
+      </Section>
+    ),
+    otp: (
       <Section title={t('settings.otp')} busy={busy.otp} onSave={() => save('otp', s.otp)}>
         <Field label={t('settings.otpLength')}><Input type="number" min="4" max="8" value={s.otp.length} onChange={(e) => upd('otp', { length: Number(e.target.value) })} /></Field>
         <Field label={t('settings.otpExpiry')}><Input type="number" min="1" max="60" value={s.otp.expiryMinutes} onChange={(e) => upd('otp', { expiryMinutes: Number(e.target.value) })} /></Field>
@@ -142,13 +99,15 @@ export default function SettingsPage() {
         <Field label={t('settings.otpAttempts')}><Input type="number" min="1" max="20" value={s.otp.maxAttempts} onChange={(e) => upd('otp', { maxAttempts: Number(e.target.value) })} /></Field>
         <Field label={t('settings.otpCooldown')}><Input type="number" min="10" max="600" value={s.otp.resendCooldownSeconds} onChange={(e) => upd('otp', { resendCooldownSeconds: Number(e.target.value) })} /></Field>
       </Section>
-
+    ),
+    photos: (
       <Section title={t('settings.photos')} busy={busy.photos} onSave={() => save('photos', s.photos)}>
         <Field label={t('settings.minBefore')}><Input type="number" min="1" max="10" value={s.photos.minBeforePhotos} onChange={(e) => upd('photos', { minBeforePhotos: Number(e.target.value) })} /></Field>
         <Field label={t('settings.minAfter')}><Input type="number" min="1" max="10" value={s.photos.minAfterPhotos} onChange={(e) => upd('photos', { minAfterPhotos: Number(e.target.value) })} /></Field>
         <Field label={t('settings.maxPhotoSize')}><Input type="number" min="1" max="50" value={s.photos.maxPhotoSizeMb} onChange={(e) => upd('photos', { maxPhotoSizeMb: Number(e.target.value) })} /></Field>
       </Section>
-
+    ),
+    assignment: (
       <Section title={t('settings.assignment')} busy={busy.assignment} onSave={() => save('assignment', s.assignment)}>
         <div className="sm:col-span-2"><Toggle checked={s.assignment.enabled} onChange={(v) => upd('assignment', { enabled: v })} label={t('settings.assignEnabled')} /></div>
         <Field label={t('settings.assignHour')} hint={t('settings.assignHourHint')}><Input type="number" min="0" max="23" value={s.assignment.assignHour} onChange={(e) => upd('assignment', { assignHour: Number(e.target.value) })} /></Field>
@@ -160,7 +119,8 @@ export default function SettingsPage() {
           <Toggle checked={s.assignment.clusterByLocation !== false} onChange={(v) => upd('assignment', { clusterByLocation: v })} label={t('settings.clusterByLocation')} />
         </div>
       </Section>
-
+    ),
+    outcomes: (
       <Section title={t('settings.outcomes')} busy={busy.outcomes} onSave={() => save('outcomes', s.outcomes)}>
         <div className="sm:col-span-2 space-y-2">
           <p className="text-xs text-slate-500">{t('settings.outcomesHint')}</p>
@@ -177,7 +137,8 @@ export default function SettingsPage() {
           <button type="button" className="btn-secondary btn-sm" disabled={s.outcomes.length >= 12} onClick={() => setS({ ...s, outcomes: [...s.outcomes, { key: '', icon: 'alert', labelEn: '', labelAr: '', consumesQuota: false, requiresPhoto: false }] })}>{t('settings.addOutcome')}</button>
         </div>
       </Section>
-
+    ),
+    notifications: (
       <Section title={t('settings.notifications')} busy={busy.notifications} onSave={() => save('notifications', s.notifications)}>
         <Field label={t('settings.reminderDays')} hint={t('settings.reminderDaysHint')}><Input dir="ltr" defaultValue={numList(s.notifications.expiryReminderDays)} onBlur={(e) => upd('notifications', { expiryReminderDays: parseList(e.target.value) })} /></Field>
         <Field label={t('settings.reminderHour')} hint={t('settings.reminderHourHint')}><Input type="number" min="0" max="23" value={s.notifications.reminderHour ?? 10} onChange={(e) => upd('notifications', { reminderHour: Number(e.target.value) })} /></Field>
@@ -193,7 +154,17 @@ export default function SettingsPage() {
           <Toggle checked={s.notifications.notifyAdminOnIssue} onChange={(v) => upd('notifications', { notifyAdminOnIssue: v })} label={t('settings.notifyIssue')} />
         </div>
       </Section>
-
+    ),
+  };
+  return (
+    <div className="fade-in max-w-5xl space-y-5">
+      <PageHeader title={t('settings.title')} />
+      <Tabs value={tab} onChange={setTab} tabs={TABS.map(([k]) => ({ value: k, label: t(`settings.tabs.${k}`) }))} />
+      {tab === 'notifications' && (
+        <div className="card p-5 flex flex-wrap items-start gap-3"><ShieldCheck size={20} className="text-emerald-600 mt-0.5" /><div className="flex-1 min-w-[240px]"><h3 className="font-semibold text-navy-900">{t('settings.providersTitle')}</h3><p className="text-sm text-slate-600 mt-1">{t('settings.providersText')}</p></div>{user?.isPlatformAdmin && <Link to="/platform?tab=settings" className="btn-secondary text-xs">{t('settings.openPlatform')}</Link>}</div>
+      )}
+      {(TABS.find(([k]) => k === tab)?.[1] || []).map((k) => <div key={k}>{render[k]}</div>)}
+      {tab === 'account' && (
       <form id="password" onSubmit={changePw} className="card p-5">
         <h2 className="text-base font-semibold text-navy-900 mb-4">{t('settings.changePassword')}</h2>
         <div className="grid sm:grid-cols-3 gap-4 items-end">
@@ -202,6 +173,8 @@ export default function SettingsPage() {
           <button className="btn-primary">{t('common.save')}</button>
         </div>
       </form>
+      )}
     </div>
   );
+
 }

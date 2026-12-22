@@ -90,8 +90,7 @@ router.post('/', limiter, wrap(async (req, res) => {
   const trialPlan = plans.find((p) => p.id === platform.trialPlanId) || plans[0] || null;
   await startSubscription(company.id, { planId: trialPlan?.id, trial: true, userId: admin.id });
   const needVerify = await verificationRequired();
-  if (!needVerify) await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, admin.id));
-  else sendVerification(admin.id).catch(() => {});
+  if (needVerify) { await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, admin.id)); sendVerification(admin.id).catch(() => {}); }
   sendLifecycleEmail(company.id, 'welcome').catch(() => {});
   await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });

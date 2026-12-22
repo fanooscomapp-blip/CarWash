@@ -2,16 +2,14 @@
 // admin API is refused with 402 so the data stays intact but nothing new can be created. Settings and notifications stay
 // writable so the admin can still fix contact details and clear alerts; Billing is mounted before this guard.
 import { companyState } from '../services/saasService.js';
-import { verificationRequired } from '../services/verifyEmailService.js';
+import { isEffectivelyVerified } from '../services/verifyEmailService.js';
 import { AppError } from '../lib/errors.js';
 
 const ALLOW = [/^\/settings\/company/, /^\/notifications/, /^\/auth/];
 /** Sign-up not confirmed yet → nothing in the admin API works (403) until the email link is clicked. */
 export async function verifiedGuard(req, _res, next) {
   try {
-    if (req.user?.emailVerified || req.user?.userType !== 'admin') return next();
-    const st = await companyState(req.companyId);
-    if (!st.saas || !(await verificationRequired())) return next();
+    if (await isEffectivelyVerified(req.user)) return next();
     return next(new AppError(403, 'EMAIL_UNVERIFIED', 'Please confirm your email address to continue', { email: req.user.email }));
   } catch (e) { next(e); }
 }
