@@ -68,10 +68,12 @@ export async function verifyEmail(cfg) {
   try {
     if (cfg.provider === 'brevo') {
       const acc = await brevo(cfg, '/account'); // validates the key
-      const senders = await brevo(cfg, '/senders').catch(() => null);
-      const known = senders?.senders?.find((x) => x.email?.toLowerCase() === String(cfg.from).toLowerCase());
-      if (senders && !known) return { ok: false, error: `Sender ${cfg.from} is not verified in Brevo (Senders & IP → add and confirm it, or authenticate the domain)` };
-      if (known && known.active === false) return { ok: false, error: `Sender ${cfg.from} exists in Brevo but is not confirmed yet` };
+      const from = String(cfg.from).toLowerCase(); const domain = from.split('@')[1] || '';
+      const [senders, domains] = await Promise.all([brevo(cfg, '/senders').catch(() => null), brevo(cfg, '/senders/domains').catch(() => null)]);
+      const known = senders?.senders?.find((x) => x.email?.toLowerCase() === from);
+      const authDomain = domains?.domains?.find((d) => d.domain_name?.toLowerCase() === domain && (d.authenticated || d.verified)); // an authenticated domain covers every address on it
+      if (senders && !known && domains && !authDomain) return { ok: false, error: `Sender ${cfg.from} is not verified in Brevo: confirm it under Senders, or authenticate the domain ${domain}` };
+      if (known && known.active === false && !authDomain) return { ok: false, error: `Sender ${cfg.from} exists in Brevo but is not confirmed yet` };
       return { ok: true, account: acc.email, plan: acc.plan?.[0]?.type, credits: acc.plan?.[0]?.credits };
     }
     await transporter(cfg).verify(); return { ok: true };
