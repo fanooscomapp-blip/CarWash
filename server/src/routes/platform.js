@@ -198,7 +198,7 @@ router.post('/orders/:id/reject', wrap(async (req, res) => {
 // ───────────────────────── Platform settings ─────────────────────────
 // Secrets are never echoed back to the browser; the UI shows a mask and sends it back unchanged when untouched.
 const MASK = '••••••••';
-const SECRET_FIELDS = [['sms', 'password'], ['sms', 'apiKey'], ['email', 'password'], ['platform', 'turnstileSecret']];
+const SECRET_FIELDS = [['sms', 'password'], ['sms', 'apiKey'], ['email', 'password'], ['email', 'apiKey'], ['platform', 'turnstileSecret']];
 router.get('/settings', wrap(async (_req, res) => {
   const out = {};
   for (const k of Object.keys(PLATFORM_DEFAULTS)) out[k] = await getPlatformSetting(k);

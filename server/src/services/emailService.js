@@ -1,10 +1,36 @@
-// Outgoing email (SMTP via nodemailer). Configured in Settings → Email. Used for admin password resets.
+// Outgoing email. Two providers, chosen in Platform → Settings → Email:
+//   - 'brevo': Brevo transactional API (HTTPS, api-key) — recommended on a VPS where port 25/587 may be blocked
+//   - 'smtp':  any SMTP server via nodemailer (default when provider is not set)
 import nodemailer from 'nodemailer';
 import { getSetting } from './settingsService.js';
 import { getPlatformSetting, companyState } from './saasService.js';
 
 export function emailConfigured(cfg) {
-  return !!(cfg && cfg.host && cfg.port && cfg.from);
+  if (!cfg) return false;
+  if (cfg.provider === 'brevo') return !!(cfg.apiKey && cfg.from);
+  return !!(cfg.host && cfg.port && cfg.from);
+}
+
+const BREVO_URL = 'https://api.brevo.com/v3';
+async function brevo(cfg, path, init = {}) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(BREVO_URL + path, { ...init, signal: ctl.signal, headers: { 'api-key': cfg.apiKey, accept: 'application/json', 'content-type': 'application/json', ...(init.headers || {}) } });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.message || body.code || `Brevo HTTP ${r.status}`);
+    return body;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Brevo did not answer within 20s');
+    if (e.message === 'fetch failed') throw new Error(`Cannot reach api.brevo.com from the server (${e.cause?.code || e.cause?.message || 'network'})`);
+    throw e;
+  } finally { clearTimeout(tm); }
+}
+async function sendViaBrevo(cfg, { to, subject, text, html }) {
+  const list = (Array.isArray(to) ? to : String(to).split(',')).map((e) => ({ email: e.trim() })).filter((x) => x.email);
+  const body = { sender: { email: cfg.from, name: cfg.fromName || undefined }, to: list, subject, textContent: text || undefined, htmlContent: html || undefined };
+  if (!body.htmlContent && !body.textContent) body.textContent = ' ';
+  const r = await brevo(cfg, '/smtp/email', { method: 'POST', body: JSON.stringify(body) });
+  return r.messageId;
 }
 
 function transporter(cfg) {
@@ -29,6 +55,7 @@ export async function sendEmail(companyId, { to, subject, text, html }) {
   const cfg = await effectiveEmailConfig(companyId);
   if (!emailConfigured(cfg)) return { ok: false, error: 'EMAIL_NOT_CONFIGURED' };
   try {
+    if (cfg.provider === 'brevo') return { ok: true, messageId: await sendViaBrevo(cfg, { to, subject, text, html }) };
     const info = await transporter(cfg).sendMail({ from: cfg.fromName ? `"${cfg.fromName}" <${cfg.from}>` : cfg.from, to, subject, text, html });
     return { ok: true, messageId: info.messageId };
   } catch (e) {
@@ -38,5 +65,15 @@ export async function sendEmail(companyId, { to, subject, text, html }) {
 
 export async function verifyEmail(cfg) {
   if (!emailConfigured(cfg)) return { ok: false, error: 'EMAIL_NOT_CONFIGURED' };
-  try { await transporter(cfg).verify(); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+  try {
+    if (cfg.provider === 'brevo') {
+      const acc = await brevo(cfg, '/account'); // validates the key
+      const senders = await brevo(cfg, '/senders').catch(() => null);
+      const known = senders?.senders?.find((x) => x.email?.toLowerCase() === String(cfg.from).toLowerCase());
+      if (senders && !known) return { ok: false, error: `Sender ${cfg.from} is not verified in Brevo (Senders & IP → add and confirm it, or authenticate the domain)` };
+      if (known && known.active === false) return { ok: false, error: `Sender ${cfg.from} exists in Brevo but is not confirmed yet` };
+      return { ok: true, account: acc.email, plan: acc.plan?.[0]?.type, credits: acc.plan?.[0]?.credits };
+    }
+    await transporter(cfg).verify(); return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
 }

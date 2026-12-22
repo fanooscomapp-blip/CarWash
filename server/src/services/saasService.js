@@ -26,7 +26,7 @@ export const PLATFORM_DEFAULTS = {
   },
   // When configured, every SaaS company's SMS/email go through the platform's provider (tenants never see provider settings)
   sms: { provider: 'none', username: '', password: '', senderId: '', environment: 'live', apiUrl: '', apiKey: '', defaultLang: 'ar', otpTemplate: '', otpApiUrl: '', configured: false },
-  email: { host: '', port: 587, secure: false, user: '', password: '', from: '', fromName: '', configured: false },
+  email: { provider: 'smtp', apiKey: '', host: '', port: 587, secure: false, user: '', password: '', from: '', fromName: '', configured: false },
 };
 
 export async function getPlatformSetting(key) {
