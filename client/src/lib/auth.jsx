@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => { loadMe(); }, [loadMe]);
+  useEffect(() => { loadMe(); const h = () => loadMe(); window.addEventListener('cw:unverified', h); window.addEventListener('cw:verified', h); return () => { window.removeEventListener('cw:unverified', h); window.removeEventListener('cw:verified', h); }; }, [loadMe]);
   useEffect(() => {
     const onLogout = () => setState({ loading: false, user: null, company: null });
     window.addEventListener('cw:logout', onLogout);

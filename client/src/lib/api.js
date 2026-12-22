@@ -21,6 +21,7 @@ api.interceptors.response.use(
     e.code = payload?.code; e.status = status; e.details = payload?.details;
     // SaaS plan limit / inactive subscription → the shell shows a friendly dialog with a link to Billing
     if (status === 402 && (e.code === 'LIMIT_REACHED' || e.code === 'SUBSCRIPTION_INACTIVE')) window.dispatchEvent(new CustomEvent('cw:billing-block', { detail: { code: e.code, details: e.details, message: e.message } }));
+    if (status === 403 && e.code === 'EMAIL_UNVERIFIED') window.dispatchEvent(new Event('cw:unverified'));
     return Promise.reject(e);
   },
 );

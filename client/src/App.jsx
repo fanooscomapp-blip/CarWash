@@ -10,6 +10,7 @@ import Billing from './pages/Billing.jsx';
 import Landing, { Terms } from './pages/Landing.jsx';
 import Signup from './pages/Signup.jsx';
 import Help from './pages/Help.jsx';
+import VerifyEmail, { VerifyEmailGate } from './pages/VerifyEmail.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Register from './pages/Register.jsx';
 import Compounds from './pages/Compounds.jsx';
@@ -43,6 +44,7 @@ function Protected({ children }) {
   if (loading) return <div className="grid h-full place-items-center text-slate-500"><Spinner className="text-brand-600" /></div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   if (user.userType !== 'admin') return <div className="grid h-full place-items-center p-6"><Empty title="This portal is for administrators." /></div>;
+  if (user.emailVerified === false) return <VerifyEmailGate email={user.email} />;
   return children;
 }
 
@@ -62,6 +64,7 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/terms" element={<Terms />} />
+      <Route path="/verify-email/:token" element={<VerifyEmail />} />
       <Route path="/login" element={<Login />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route element={<Protected><Layout /></Protected>}>

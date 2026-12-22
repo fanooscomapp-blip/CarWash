@@ -19,6 +19,7 @@ export const PLATFORM_DEFAULTS = {
     name: 'TalentLink Service', nameAr: 'تالنت لينك سيرفس', baseUrl: '', supportEmail: '', supportPhone: '', supportWhatsapp: '',
     signupEnabled: true, trialDays: 14, trialPlanId: null, trialSms: 30, currency: 'EGP',
     graceDays: 7,          // past_due → suspended after this many days
+    turnstileSiteKey: '', turnstileSecret: '', // optional Cloudflare Turnstile on the sign-up form
     lowSmsPercent: 20,     // low-balance alert threshold (% of monthly plan credits, min 10 credits)
     payment: { method: 'instapay', instapayAddress: '', instapayName: '', instapayLink: '', instructions: '', instructionsAr: '' },
     terms: '', termsAr: '', privacy: '', privacyAr: '',

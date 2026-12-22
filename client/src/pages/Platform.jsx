@@ -300,6 +300,8 @@ function PlatformSettings() {
         <Field label={t('platform.settings.trialSms')}><Input type="number" min="0" value={p.trialSms} onChange={(e) => upd('platform', { trialSms: Number(e.target.value) })} /></Field>
         <Field label={t('platform.settings.graceDays')} hint={t('platform.settings.graceHint')}><Input type="number" min="0" value={p.graceDays} onChange={(e) => upd('platform', { graceDays: Number(e.target.value) })} /></Field>
         <Field label={t('platform.settings.lowSms')}><Input type="number" min="0" max="100" value={p.lowSmsPercent} onChange={(e) => upd('platform', { lowSmsPercent: Number(e.target.value) })} /></Field>
+        <Field label="Turnstile site key" hint={t('platform.settings.turnstileHint')}><Input dir="ltr" value={p.turnstileSiteKey || ''} onChange={(e) => upd('platform', { turnstileSiteKey: e.target.value.trim() })} /></Field>
+        <Field label="Turnstile secret key"><Input dir="ltr" type="password" autoComplete="new-password" value={p.turnstileSecret || ''} onChange={(e) => upd('platform', { turnstileSecret: e.target.value.trim() })} /></Field>
         <div className="flex items-end"><Toggle checked={p.signupEnabled !== false} onChange={(v) => upd('platform', { signupEnabled: v })} label={t('platform.settings.signupEnabled')} /></div>
         <Field label={t('settings.instapayAddress')} className="sm:col-span-1"><Input dir="ltr" value={p.payment?.instapayAddress || ''} onChange={(e) => upd('platform', { payment: { ...p.payment, instapayAddress: e.target.value } })} /></Field>
         <Field label={t('settings.instapayName')}><Input value={p.payment?.instapayName || ''} onChange={(e) => upd('platform', { payment: { ...p.payment, instapayName: e.target.value } })} /></Field>

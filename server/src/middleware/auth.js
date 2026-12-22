@@ -23,7 +23,7 @@ export async function authenticate(req, _res, next) {
     });
     if (!user || !user.isActive) throw unauthorized('Account is inactive');
     req.user = {
-      id: user.id, companyId: user.companyId, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin,
+      id: user.id, companyId: user.companyId, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: !!user.emailVerifiedAt,
       roleId: user.roleId, roleName: user.role.name, permissions: user.role.permissions || [],
       compoundIds: user.staffCompounds.map((s) => s.compoundId),
     };

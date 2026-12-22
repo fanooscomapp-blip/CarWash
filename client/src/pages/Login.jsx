@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Languages, ArrowLeft } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import { api } from '../lib/api.js';
@@ -40,7 +40,7 @@ export default function Login() {
       <div className="hidden lg:flex flex-col justify-between bg-navy-900 text-white p-12 relative overflow-hidden">
         <div className="absolute -top-24 -end-24 h-96 w-96 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-brand-500/20 blur-3xl" />
-        <div className="relative"><Logo size={48} tone="white" /></div>
+        <Link to="/" className="relative inline-flex"><Logo size={48} tone="white" /></Link>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-semibold leading-tight">{t('app.tagline')}</h2>
           <p className="mt-4 text-slate-300 text-sm leading-relaxed">Compounds · Units · Vehicles · Subscriptions · Renewals · Payments · Washing operations · Staff · SMS · QR</p>
@@ -50,7 +50,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-between mb-8">
-            <div className="lg:hidden flex items-center"><Logo size={34} /></div>
+            <Link to="/" className="lg:hidden flex items-center"><Logo size={34} /></Link>
             <button onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} className="btn-ghost btn-sm ms-auto"><Languages size={15} />{lang === 'en' ? 'العربية' : 'English'}</button>
           </div>
           <h1 className="text-2xl font-semibold text-navy-900">{t('auth.welcome')}</h1>
@@ -65,6 +65,7 @@ export default function Login() {
             {error && <p className="text-sm text-red-600">{error}</p>}
             <button className="btn-primary w-full py-2.5" disabled={busy}>{busy && <Spinner />}{busy ? t('auth.signingIn') : t('auth.signIn')}</button>
           </form>}
+          {mode === 'login' && <p className="mt-6 text-center text-sm text-slate-500"><Link to="/" className="inline-flex items-center gap-1 hover:text-navy-900"><ArrowLeft size={14} className="rtl:rotate-180" />{t('auth.backHome')}</Link><span className="mx-2">·</span><Link to="/signup" className="text-brand-600 hover:underline">{t('auth.noAccount2')}</Link></p>}
           {mode === 'forgot' && <form onSubmit={forgot} className="space-y-4">
             {sent ? <>
               <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{t('auth.linkSent', { email: sent.maskedEmail, minutes: sent.minutes })}</p>

@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { and, eq, desc } from 'drizzle-orm';
 import rateLimit from 'express-rate-limit';
 import { db, schema } from '../db/index.js';
-import { wrap, unauthorized, validationFailed } from '../lib/errors.js';
+import { AppError, wrap, unauthorized, validationFailed } from '../lib/errors.js';
 import { authenticate, signToken } from '../middleware/auth.js';
 import { audit } from '../lib/audit.js';
 import { sendEmail, emailConfigured } from '../services/emailService.js';
 import { getSetting } from '../services/settingsService.js';
 import { portalBaseUrl } from '../services/renewalLinkService.js';
+import { sendVerification, confirmVerification } from '../services/verifyEmailService.js';
 import jwt from 'jsonwebtoken';
 import { config } from '../lib/config.js';
 import crypto from 'node:crypto';
@@ -30,7 +31,7 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   await audit(req, { action: 'auth.login', entityType: 'user', entityId: user.id });
   res.json({
     token: remember ? jwt.sign({ sub: user.id, cid: user.companyId, type: user.userType }, config.jwtSecret, { expiresIn: '30d' }) : signToken(user),
-    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
+    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: !!user.emailVerifiedAt, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
     company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
 }));
@@ -114,9 +115,21 @@ router.post('/reset', resetLimiter, wrap(async (req, res) => {
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, user.companyId) });
   res.json({
     ok: true, token: signToken(user),
-    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
+    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: !!user.emailVerifiedAt, role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
     company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
+}));
+
+// Sign-up email verification
+router.get('/verify-email/:token', resetLimiter, wrap(async (req, res) => {
+  const user = await confirmVerification(req.params.token);
+  if (!user) throw validationFailed('This verification link is invalid or has expired');
+  res.json({ ok: true, email: user.email });
+}));
+router.post('/resend-verification', authenticate, resetLimiter, wrap(async (req, res) => {
+  const r = await sendVerification(req.user.id);
+  if (r.error === 'COOLDOWN') throw new AppError(429, 'COOLDOWN', 'Please wait a minute before requesting another email');
+  res.json({ ok: !!r.ok, skipped: !!r.skipped, error: r.ok ? undefined : r.error });
 }));
 
 router.post('/logout', authenticate, wrap(async (req, res) => {

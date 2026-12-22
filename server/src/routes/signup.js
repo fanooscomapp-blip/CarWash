@@ -10,6 +10,7 @@ import { provisionCompany } from '../db/seed.js';
 import { normalizeMobile } from '../lib/mobile.js';
 import { getPlatformSetting, startSubscription, listPlans } from '../services/saasService.js';
 import { sendLifecycleEmail } from '../services/saasEmails.js';
+import { sendVerification, verificationRequired } from '../services/verifyEmailService.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
@@ -20,7 +21,20 @@ const schemaBody = z.object({
   companyName: z.string().max(200).optional().nullable(),        // optional: defaults to "<name> Car Wash"
   code: z.string().regex(/^[A-Za-z0-9]{3,20}$/).optional().nullable(), // optional: generated when missing
   acceptTerms: z.boolean().optional().default(true),
+  // anti-bot: honeypot (must stay empty), time the form was opened, optional Cloudflare Turnstile token
+  website: z.string().max(200).optional().nullable(),
+  startedAt: z.coerce.number().optional().nullable(),
+  turnstileToken: z.string().max(4000).optional().nullable(),
 });
+
+async function verifyTurnstile(secret, token, ip) {
+  if (!secret) return true;
+  if (!token) return false;
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret, response: token, remoteip: ip }), signal: AbortSignal.timeout(8000) });
+    const j = await r.json(); return !!j.success;
+  } catch { return false; }
+}
 
 // Short, readable, unique company code: CW + 5 digits (what staff/owner links carry)
 async function generateCode() {
@@ -37,7 +51,7 @@ router.get('/landing', wrap(async (_req, res) => {
   const plans = await listPlans({ publicOnly: true });
   const { priceTiers } = await import('../services/saasService.js');
   res.json({
-    platform: { name: platform.name, nameAr: platform.nameAr, supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp, signupEnabled: platform.signupEnabled !== false, trialDays: platform.trialDays, trialSms: platform.trialSms, currency: platform.currency || 'EGP', terms: platform.terms, termsAr: platform.termsAr },
+    platform: { name: platform.name, nameAr: platform.nameAr, supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp, signupEnabled: platform.signupEnabled !== false, turnstileSiteKey: platform.turnstileSiteKey || '', trialDays: platform.trialDays, trialSms: platform.trialSms, currency: platform.currency || 'EGP', terms: platform.terms, termsAr: platform.termsAr },
     plans: plans.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, descriptionAr: p.descriptionAr, priceMonthly: Number(p.priceMonthly), priceYearly: p.priceYearly == null ? null : Number(p.priceYearly), maxCompounds: p.maxCompounds, maxVehicles: p.maxVehicles, maxAdmins: p.maxAdmins, maxStaff: p.maxStaff, smsMonthly: p.smsMonthly })),
     tiers: (await priceTiers()).map((t) => ({ minQty: t.minQty, maxQty: t.maxQty, unitPrice: Number(t.unitPrice) })),
   });
@@ -55,6 +69,14 @@ router.post('/', limiter, wrap(async (req, res) => {
   const body = schemaBody.parse(req.body);
   const platform = await getPlatformSetting('platform');
   if (platform.signupEnabled === false) throw new AppError(403, 'SIGNUP_DISABLED', 'Sign-up is currently closed');
+  // Bots: filled the hidden field, submitted in under 3 seconds, or failed the Turnstile challenge → silent generic error
+  if (body.website) throw new AppError(400, 'SIGNUP_REJECTED', 'Sign-up could not be completed');
+  if (body.startedAt && Date.now() - body.startedAt < 3000) throw new AppError(400, 'SIGNUP_REJECTED', 'Sign-up could not be completed');
+  if (!(await verifyTurnstile(platform.turnstileSecret, body.turnstileToken, req.ip))) throw new AppError(400, 'CAPTCHA_FAILED', 'Please complete the verification challenge');
+  // Throttle by email domain too (IP rotation): max 20 sign-ups per domain per day
+  const domain = body.email.toLowerCase().split('@')[1];
+  const [{ n }] = (await db.execute(sql`SELECT count(*)::int AS n FROM users WHERE email LIKE ${'%@' + domain} AND created_at > now() - interval '1 day'`)).rows || [{ n: 0 }];
+  if (n >= 20) throw new AppError(429, 'RATE_LIMITED', 'Too many sign-ups, try again later');
   const code = body.code ? body.code.toUpperCase() : await generateCode();
   if (body.code && await db.query.companies.findFirst({ where: sql`upper(${schema.companies.code}) = ${code}` })) throw validationFailed('This company code is already taken', { field: 'code' });
   const companyName = (body.companyName || '').trim() || (body.language === 'ar' ? `${body.adminName.trim()} لغسيل السيارات` : `${body.adminName.trim()} Car Wash`);
@@ -67,12 +89,15 @@ router.post('/', limiter, wrap(async (req, res) => {
   const plans = await listPlans({ publicOnly: true });
   const trialPlan = plans.find((p) => p.id === platform.trialPlanId) || plans[0] || null;
   await startSubscription(company.id, { planId: trialPlan?.id, trial: true, userId: admin.id });
+  const needVerify = await verificationRequired();
+  if (!needVerify) await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, admin.id));
+  else sendVerification(admin.id).catch(() => {});
   sendLifecycleEmail(company.id, 'welcome').catch(() => {});
   await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });
   res.status(201).json({
     token: signToken(user),
-    user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, role: user.role.name, permissions: user.role.permissions, compoundIds: [] },
+    emailVerified: !needVerify, user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: !needVerify, role: user.role.name, permissions: user.role.permissions, compoundIds: [] },
     company: { id: company.id, code: company.code, name: company.name, nameAr: company.nameAr, currency: company.currency, language: company.language, timezone: company.timezone, dateFormat: company.dateFormat },
   });
 }));

@@ -47,6 +47,7 @@ export const users = pgTable('users', {
   dailyCapacity: integer('daily_capacity'), // max cars per day for the distribution engine; null → settings default
   isActive: boolean('is_active').default(true).notNull(),
   isPlatformAdmin: boolean('is_platform_admin').default(false).notNull(), // SaaS operator (sees /platform)
+  emailVerifiedAt: ts('email_verified_at'), // null = sign-up not confirmed yet (SaaS)
   dateJoined: date('date_joined'),
   lastLoginAt: ts('last_login_at'),
   createdAt: createdAt(),
@@ -537,6 +538,15 @@ export const saasEmails = pgTable('saas_emails', {
   ok: boolean('ok').default(true).notNull(),
   error: text('error'),
 }, (t) => [uniqueIndex('saas_emails_once').on(t.companyId, t.kind)]);
+
+export const emailVerifications = pgTable('email_verifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  usedAt: ts('used_at'),
+  createdAt: createdAt(),
+});
 
 // Admin/staff "forgot password" codes (sent by SMS to users.mobile)
 export const passwordResets = pgTable('password_resets', {
