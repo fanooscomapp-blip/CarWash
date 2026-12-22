@@ -15,7 +15,8 @@ export async function portalBaseUrl(companyId) {
   const { getPlatformSetting, companyState } = await import('./saasService.js');
   const saas = companyId ? (await companyState(companyId)).saas : true;
   const platform = saas ? await getPlatformSetting('platform') : {};
-  return (platform.baseUrl || config.publicUrl || config.corsOrigin.split(',')[0]).replace(/\/$/, '');
+  const platformDefault = saas && process.env.PLATFORM_DOMAIN ? `https://${process.env.PLATFORM_DOMAIN}` : '';
+  return (platform.baseUrl || platformDefault || config.publicUrl || config.corsOrigin.split(',')[0]).replace(/\/$/, '');
 }
 
 // Returns a valid renewal link for the subscription, minting/rotating the token when missing or expired.
