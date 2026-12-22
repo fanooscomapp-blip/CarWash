@@ -1,7 +1,9 @@
+import { useId } from 'react';
 // TalentLink Service brand: a water drop whose inner stroke is a "link"/check swoosh — service done, cleanly.
 // <LogoMark/> is the icon; <Logo/> adds the wordmark (TalentLink in navy, Service in cyan). Colours follow `tone`.
 export function LogoMark({ size = 36, tone = 'color', className = '' }) {
-  const id = `tl-g-${tone}`;
+  // Unique per instance: a shared id would resolve to the first copy in the DOM, and if that one is display:none the gradient never paints.
+  const id = `tl-g-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const fill = tone === 'white' ? '#ffffff' : tone === 'navy' ? '#0f2443' : `url(#${id})`;
   const stroke = tone === 'white' ? '#0f2443' : '#ffffff';
   return (
