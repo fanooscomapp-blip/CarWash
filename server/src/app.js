@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './lib/config.js';
+import { renderIndex, robotsTxt, sitemapXml } from './lib/seo.js';
 import { errorHandler, notFound } from './lib/errors.js';
 import { authenticate, requireAdminPortal } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
@@ -48,13 +49,13 @@ export function createApp() {
         'object-src': ["'none'"],
         'frame-ancestors': ["'self'"],
         'form-action': ["'self'"],
-        'script-src': ["'self'", 'https://challenges.cloudflare.com'],
+        'script-src': ["'self'", 'https://challenges.cloudflare.com', 'https://connect.facebook.net'],
         'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
-        'img-src': ["'self'", 'data:', 'blob:'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https://www.facebook.com'],
         'media-src': ["'self'", 'blob:'],
-        'connect-src': ["'self'", 'https://challenges.cloudflare.com'],
-        'frame-src': ['https://challenges.cloudflare.com'],
+        'connect-src': ["'self'", 'https://challenges.cloudflare.com', 'https://www.facebook.com', 'https://connect.facebook.net'],
+        'frame-src': ['https://challenges.cloudflare.com', 'https://www.facebook.com'],
         'worker-src': ["'self'", 'blob:'],
         'manifest-src': ["'self'"],
         ...(config.env === 'production' ? { 'upgrade-insecure-requests': [] } : {}),
@@ -112,7 +113,9 @@ export function createApp() {
   // Serve the built client (production / Docker). In development Vite serves it on :5173 with a proxy.
   if (fs.existsSync(config.publicDir)) {
     app.use(express.static(config.publicDir, { maxAge: '1h', index: false }));
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(config.publicDir, 'index.html')));
+    app.get('/robots.txt', robotsTxt);
+    app.get('/sitemap.xml', sitemapXml);
+    app.get('/{*splat}', renderIndex); // index.html with per-language SEO tags
   }
 
   app.use(errorHandler);

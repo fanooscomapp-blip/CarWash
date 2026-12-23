@@ -10,7 +10,11 @@ function lookup(dict, path) {
 }
 
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(() => localStorage.getItem('cw_lang') || 'en');
+  const [lang, setLang] = useState(() => {
+    const q = new URLSearchParams(window.location.search).get('lang');
+    if (q === 'ar' || q === 'en') return q; // explicit link (SEO alternates, ads)
+    return localStorage.getItem('cw_lang') || (document.documentElement.lang === 'ar' ? 'ar' : 'en'); // server picked it from Accept-Language
+  });
   useEffect(() => {
     localStorage.setItem('cw_lang', lang);
     document.documentElement.lang = lang;

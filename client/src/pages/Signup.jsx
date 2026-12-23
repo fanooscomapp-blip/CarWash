@@ -28,7 +28,7 @@ export default function Signup() {
     e.preventDefault(); setBusy(true); setError(null); setFieldErr({});
     try {
       const { data: d } = await api.post('/signup', { adminName: f.adminName.trim(), email: f.email.trim(), mobile: f.mobile.trim() || null, password: f.password, companyName: f.companyName.trim() || null, language: lang, acceptTerms: true, website: hp, startedAt: startedAt.current, turnstileToken: tsToken || undefined });
-      adopt(d, true); navigate('/dashboard', { replace: true });
+      pixelTrack('CompleteRegistration', { content_name: 'trial' }); adopt(d, true); navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err.details?.field) setFieldErr({ [err.details.field]: err.message }); else if (Array.isArray(err.details)) setFieldErr(Object.fromEntries(err.details.map((x) => [x.path, x.message]))); else setError(err.message);
     } finally { setBusy(false); }

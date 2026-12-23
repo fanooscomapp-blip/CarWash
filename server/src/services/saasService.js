@@ -20,6 +20,7 @@ export const PLATFORM_DEFAULTS = {
     signupEnabled: true, trialDays: 14, trialPlanId: null, trialSms: 30, currency: 'EGP',
     graceDays: 7,          // past_due → suspended after this many days
     turnstileSiteKey: '', turnstileSecret: '', // optional Cloudflare Turnstile on the sign-up form
+    fbPixelId: '4150775848560040', // Meta (Facebook) Pixel, loaded on the public marketing pages only
     lowSmsPercent: 20,     // low-balance alert threshold (% of monthly plan credits, min 10 credits)
     payment: { method: 'instapay', instapayAddress: '', instapayName: '', instapayLink: '', instructions: '', instructionsAr: '' },
     terms: '', termsAr: '', privacy: '', privacyAr: '',

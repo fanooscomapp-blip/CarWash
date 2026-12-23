@@ -51,7 +51,7 @@ router.get('/landing', wrap(async (_req, res) => {
   const plans = await listPlans({ publicOnly: true });
   const { priceTiers } = await import('../services/saasService.js');
   res.json({
-    platform: { name: platform.name, nameAr: platform.nameAr, supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp, signupEnabled: platform.signupEnabled !== false, turnstileSiteKey: platform.turnstileSiteKey || '', trialDays: platform.trialDays, trialSms: platform.trialSms, currency: platform.currency || 'EGP', terms: platform.terms, termsAr: platform.termsAr },
+    platform: { name: platform.name, nameAr: platform.nameAr, supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp, signupEnabled: platform.signupEnabled !== false, turnstileSiteKey: platform.turnstileSiteKey || '', fbPixelId: platform.fbPixelId || '', trialDays: platform.trialDays, trialSms: platform.trialSms, currency: platform.currency || 'EGP', terms: platform.terms, termsAr: platform.termsAr },
     plans: plans.map((p) => ({ id: p.id, name: p.name, nameAr: p.nameAr, description: p.description, descriptionAr: p.descriptionAr, priceMonthly: Number(p.priceMonthly), priceYearly: p.priceYearly == null ? null : Number(p.priceYearly), maxCompounds: p.maxCompounds, maxVehicles: p.maxVehicles, maxAdmins: p.maxAdmins, maxStaff: p.maxStaff, smsMonthly: p.smsMonthly })),
     tiers: (await priceTiers()).map((t) => ({ minQty: t.minQty, maxQty: t.maxQty, unitPrice: Number(t.unitPrice) })),
   });
