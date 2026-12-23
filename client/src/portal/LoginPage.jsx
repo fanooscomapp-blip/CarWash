@@ -5,7 +5,7 @@ import { papi, usePortal, ContactAdmin } from './portalLib.jsx';
 import { PortalShell, Card, BigButton, Spinner } from './PortalLayout.jsx';
 
 export default function LoginPage() {
-  const { t, lang, login, loggedIn } = usePortal(); const navigate = useNavigate(); const loc = useLocation();
+  const { t, lang, login, loggedIn, companyCode } = usePortal(); const navigate = useNavigate(); const loc = useLocation();
   const [mobile, setMobile] = useState(''); const [step, setStep] = useState('mobile'); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null); const [info, setInfo] = useState(null); const [cooldown, setCooldown] = useState(0);
   useEffect(() => { if (cooldown <= 0) return; const id = setTimeout(() => setCooldown((c) => c - 1), 1000); return () => clearTimeout(id); }, [cooldown]);
   if (loggedIn) return <Navigate to={loc.state?.from?.pathname || '/p/home'} replace />;
@@ -56,7 +56,7 @@ export default function LoginPage() {
             </>
           )}
         </Card>
-        <p className="mt-4 text-center text-sm"><Link to="/p/join" className="text-brand-600 font-semibold underline">{t('joinTitle')} →</Link></p>
+        <p className="mt-4 text-center text-sm"><Link to={companyCode ? `/p/join/${companyCode}` : '/p/join'} className="text-brand-600 font-semibold underline">{t('joinTitle')} →</Link></p>
       </div>
     </PortalShell>
   );

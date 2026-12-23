@@ -136,7 +136,7 @@ export function JoinStatusPage() {
         </Card>
         {d.status === 'pending' && <p className="text-center text-xs text-slate-500">{t('joinSaveLink')}</p>}
         {d.status === 'approved' && <BigButton onClick={() => navigate('/p/login')} className="bg-brand-600 text-white">{t('joinGoPortal')}</BigButton>}
-        {d.status === 'rejected' && <BigButton onClick={() => navigate('/p/join')} className="bg-navy-900 text-white">{t('joinAgain')}</BigButton>}
+        {d.status === 'rejected' && <BigButton onClick={() => navigate(company?.code ? `/p/join/${company.code}` : '/p/join')} className="bg-navy-900 text-white">{t('joinAgain')}</BigButton>}
       </div>
     </PortalShell>
   );

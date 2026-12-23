@@ -73,7 +73,7 @@ export default function RegistrationRequests() {
   const [status, setStatus] = useState('pending'); const [compoundId, setCompoundId] = useState(''); const [page, setPage] = useState(1); const [open, setOpen] = useState(null);
   const { data, loading, error, reload } = useQuery('/admin/registration-requests', { status, compoundId, page, pageSize: 20 });
   const cur = company?.currency || 'EGP';
-  const joinLink = `${window.location.origin}/p/join`;
+  const joinLink = `${window.location.origin}/p/join/${company?.code || ''}`;
   const columns = [
     { key: 'requestCode', header: t('regreq.code'), render: (r) => <div><p className="font-mono text-xs font-semibold">{r.requestCode}</p><p className="text-xs text-slate-500">{fmtDateTime(r.createdAt, lang)}</p></div> },
     { key: 'ownerName', header: t('common.owner'), render: (r) => <div><p className="font-medium">{r.ownerName}</p><p className="text-xs text-slate-500" dir="ltr">{r.mobile}</p></div> },

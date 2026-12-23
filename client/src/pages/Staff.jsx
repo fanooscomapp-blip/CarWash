@@ -105,6 +105,7 @@ function LeaveModal({ staff, onClose, onSaved }) {
 }
 
 export default function Staff() {
+  const { company } = useAuth();
   const { t } = useI18n(); const { can } = useAuth(); const toast = useToast();
   const { data, loading, error, reload } = useQuery('/admin/staff');
   const settings = useQuery('/admin/settings', {}, { enabled: can('settings.manage') }); const defaultCap = settings.data?.settings?.assignment?.defaultCapacity || 32;
@@ -130,7 +131,7 @@ export default function Staff() {
   ];
   return (
     <div>
-      <PageHeader title={t('staff.title')} subtitle={<>{t('staff.subtitle')} · <a className="text-brand-600 hover:underline" href="/s/login" target="_blank" rel="noreferrer" dir="ltr">{window.location.origin}/s</a></>} actions={can('staff.manage') && <button className="btn-primary" onClick={() => setModal({})}><Plus size={16} />{t('staff.add')}</button>} />
+      <PageHeader title={t('staff.title')} subtitle={<>{t('staff.subtitle')} · <a className="text-brand-600 hover:underline" href={`/s/${company?.code || ''}`} target="_blank" rel="noreferrer" dir="ltr">{window.location.origin}/s/{company?.code || ''}</a></>} actions={can('staff.manage') && <button className="btn-primary" onClick={() => setModal({})}><Plus size={16} />{t('staff.add')}</button>} />
       <div className="card"><DataTable columns={columns} rows={data || []} loading={loading} error={error} onRetry={reload} emptyTitle={t('staff.empty')} /></div>
       {modal && <StaffForm open onClose={() => setModal(null)} initial={modal.id ? modal : null} onSaved={reload} defaultCap={defaultCap} />}
       {leave && <LeaveModal staff={leave} onClose={() => setLeave(null)} onSaved={reload} />}
