@@ -1,5 +1,6 @@
 // Platform operator ("super admin" of the SaaS): companies, plans, SMS pricing, orders, platform settings, impersonation.
 // Access: users with is_platform_admin = true (set with deploy/make-platform-admin.sh).
+import { listEvents, recordEvent, summarySql } from '../services/eventService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { and, eq, desc, sql, asc } from 'drizzle-orm';
@@ -48,6 +49,11 @@ router.get('/companies', wrap(async (req, res) => {
       (SELECT count(*)::int FROM users x WHERE x.company_id = c.id AND x.user_type = 'staff' AND x.is_active) AS staff,
       (SELECT email FROM users x WHERE x.company_id = c.id AND x.user_type = 'admin' ORDER BY x.created_at LIMIT 1) AS owner_email,
       (SELECT max(last_login_at) FROM users x WHERE x.company_id = c.id) AS last_login_at,
+      (SELECT max(last_seen_at) FROM users x WHERE x.company_id = c.id) AS last_seen_at,
+      (SELECT min(email_verified_at) FROM users x WHERE x.company_id = c.id AND x.user_type = 'admin') AS email_verified_at,
+      (SELECT count(*)::int FROM company_events e WHERE e.company_id = c.id AND e.type = 'login') AS logins,
+      (SELECT count(*)::int FROM company_events e WHERE e.company_id = c.id AND e.type LIKE 'first_%') AS milestones,
+      c.signup_country, c.signup_source,
       (SELECT count(*)::int FROM sms_logs x WHERE x.company_id = c.id AND x.created_at > now() - interval '30 days' AND x.status = 'sent') AS sms_30d
     FROM companies c LEFT JOIN company_subscriptions cs ON cs.company_id = c.id LEFT JOIN saas_plans p ON p.id = cs.plan_id LEFT JOIN sms_wallets w ON w.company_id = c.id
     WHERE (${search ? sql`c.name ILIKE ${'%' + search + '%'} OR c.code ILIKE ${'%' + search + '%'}` : sql`true`})
@@ -62,11 +68,31 @@ router.get('/companies/:id', wrap(async (req, res) => {
   const state = await companyState(company.id);
   const [wallet, admins, orders, ledger] = await Promise.all([
     getWallet(company.id),
-    db.select({ id: users.id, name: users.name, email: users.email, mobile: users.mobile, isActive: users.isActive, lastLoginAt: users.lastLoginAt }).from(users).where(and(eq(users.companyId, company.id), eq(users.userType, 'admin'))),
+    db.select({ id: users.id, name: users.name, email: users.email, mobile: users.mobile, isActive: users.isActive, lastLoginAt: users.lastLoginAt, lastSeenAt: users.lastSeenAt, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(and(eq(users.companyId, company.id), eq(users.userType, 'admin'))),
     db.query.billingOrders.findMany({ where: eq(billingOrders.companyId, company.id), with: { plan: true }, orderBy: [desc(billingOrders.createdAt)], limit: 30 }),
     db.query.smsLedger.findMany({ where: eq(smsLedger.companyId, company.id), orderBy: [desc(smsLedger.createdAt)], limit: 30 }),
   ]);
-  res.json({ company, ...state, wallet, admins, orders, ledger });
+  const events = await listEvents(company.id);
+  res.json({ company, ...state, wallet, admins, orders, ledger, events });
+}));
+
+router.get('/companies/:id/events', wrap(async (req, res) => res.json(await listEvents(req.params.id, { limit: Math.min(1000, Number(req.query.limit) || 300) }))));
+
+// CSV of the companies list (same filters)
+router.get('/companies.csv', wrap(async (req, res) => {
+  const list = rows(await db.execute(sql`SELECT c.name, c.code, c.created_at, c.signup_country, c.signup_source, cs.status, cs.trial_ends_at, p.name AS plan,
+      (SELECT email FROM users x WHERE x.company_id = c.id AND x.user_type = 'admin' ORDER BY x.created_at LIMIT 1) AS owner_email,
+      (SELECT mobile FROM users x WHERE x.company_id = c.id AND x.user_type = 'admin' ORDER BY x.created_at LIMIT 1) AS owner_mobile,
+      (SELECT min(email_verified_at) FROM users x WHERE x.company_id = c.id AND x.user_type = 'admin') AS email_verified_at,
+      (SELECT max(last_seen_at) FROM users x WHERE x.company_id = c.id) AS last_seen_at,
+      (SELECT count(*)::int FROM company_events e WHERE e.company_id = c.id AND e.type = 'login') AS logins,
+      (SELECT count(*)::int FROM compounds x WHERE x.company_id = c.id AND x.status = 'active') AS compounds,
+      (SELECT count(*)::int FROM vehicles x WHERE x.company_id = c.id AND x.status = 'active') AS vehicles
+    FROM companies c LEFT JOIN company_subscriptions cs ON cs.company_id = c.id LEFT JOIN saas_plans p ON p.id = cs.plan_id ORDER BY c.created_at DESC`));
+  const cols = ['name', 'code', 'created_at', 'signup_country', 'signup_source', 'status', 'trial_ends_at', 'plan', 'owner_email', 'owner_mobile', 'email_verified_at', 'last_seen_at', 'logins', 'compounds', 'vehicles'];
+  const esc = (v) => { const s = v == null ? '' : (v instanceof Date ? v.toISOString() : String(v)); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  res.setHeader('Content-Disposition', `attachment; filename="companies-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.type('text/csv').send('\ufeff' + [cols.join(','), ...list.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n'));
 }));
 
 // Put a company on a plan: trial, or an active paid period (manual activation / renewal), or change status
@@ -93,6 +119,7 @@ router.put('/companies/:id/subscription', wrap(async (req, res) => {
   else if (body.action === 'remove') { await db.delete(companySubscriptions).where(eq(companySubscriptions.companyId, company.id)); result = null; } // back to self-hosted / unlimited
   if (body.planId !== undefined && body.action !== 'start_trial' && body.action !== 'activate' && body.action !== 'remove') await db.update(companySubscriptions).set({ planId: body.planId }).where(eq(companySubscriptions.companyId, company.id));
   await plog(req, 'subscription', 'company', company.id, body);
+  recordEvent(req, company.id, body.action === 'start_trial' ? 'trial_started' : body.action === 'activate' ? 'subscription_activated' : body.action === 'extend_trial' ? 'trial_extended' : body.action === 'remove' ? 'subscription_removed' : 'subscription_status', { ...body, by: req.user.email || req.user.id });
   res.json({ subscription: result, state: await companyState(company.id) });
 }));
 
@@ -102,6 +129,7 @@ router.post('/companies/:id/credits', wrap(async (req, res) => {
   if (!amount) throw validationFailed('Amount cannot be zero');
   const w = await addCredits(req.params.id, amount, { kind: 'adjust', note: note || 'Manual adjustment by platform', userId: req.user.id });
   await plog(req, 'credits', 'company', req.params.id, { amount, note });
+  recordEvent(req, req.params.id, 'credits_added', req.body);
   res.json(w);
 }));
 
@@ -110,6 +138,7 @@ router.post('/companies/:id/impersonate', wrap(async (req, res) => {
   const u = await db.query.users.findFirst({ where: and(eq(users.companyId, req.params.id), eq(users.userType, 'admin'), eq(users.isActive, true)), with: { role: true }, orderBy: [asc(users.createdAt)] });
   if (!u) throw notFound('Admin user');
   await plog(req, 'impersonate', 'company', req.params.id, { asUser: u.email });
+  recordEvent(req, req.params.id, 'impersonated', { asUser: u.email, by: req.user.email || req.user.id });
   await db.insert(auditLogs).values({ companyId: u.companyId, userId: u.id, actorType: 'system', action: 'platform.support_access', entityType: 'user', entityId: u.id, after: { by: req.user.email } });
   res.json({ token: signToken(u), user: { id: u.id, name: u.name, email: u.email } });
 }));
@@ -183,6 +212,7 @@ router.post('/orders/:id/approve', wrap(async (req, res) => {
     return row;
   });
   await plog(req, 'order_approve', 'billing_order', result.id, { companyId: result.companyId, type: result.type, amount: result.amount });
+  recordEvent(req, result.companyId, 'order_approved', { type: result.type, amount: result.amount });
   await db.insert(schema.notifications).values({ companyId: result.companyId, type: 'billing.order_approved', title: result.type === 'plan' ? 'Your plan payment was approved' : `${result.smsQty} SMS credits were added`, body: null, entityType: 'billing', entityId: result.id, targetUserId: null });
   res.json(result);
 }));
@@ -191,6 +221,7 @@ router.post('/orders/:id/reject', wrap(async (req, res) => {
   const [row] = await db.update(billingOrders).set({ status: 'rejected', reviewedBy: req.user.id, reviewedAt: new Date(), reviewNote: note }).where(and(eq(billingOrders.id, req.params.id), eq(billingOrders.status, 'pending'))).returning();
   if (!row) throw notFound('Pending order');
   await plog(req, 'order_reject', 'billing_order', row.id, { note });
+  recordEvent(req, row.companyId, 'order_rejected', { note });
   await db.insert(schema.notifications).values({ companyId: row.companyId, type: 'billing.order_rejected', title: 'Your payment could not be confirmed', body: note, entityType: 'billing', entityId: row.id, targetUserId: null });
   res.json(row);
 }));

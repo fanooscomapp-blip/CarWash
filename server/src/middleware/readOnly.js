@@ -7,8 +7,11 @@ import { AppError } from '../lib/errors.js';
 
 const ALLOW = [/^\/settings\/company/, /^\/notifications/, /^\/auth/];
 /** Sign-up not confirmed yet → nothing in the admin API works (403) until the email link is clicked. */
+// Read-only endpoints an unverified account may still call (the verify screen needs the support contacts).
+const UNVERIFIED_OK = new Set(['GET /billing/state']);
 export async function verifiedGuard(req, _res, next) {
   try {
+    if (UNVERIFIED_OK.has(`${req.method} ${req.path.replace(/\/$/, '')}`)) return next();
     if (await isEffectivelyVerified(req.user)) return next();
     return next(new AppError(403, 'EMAIL_UNVERIFIED', 'Please confirm your email address to continue', { email: req.user.email }));
   } catch (e) { next(e); }

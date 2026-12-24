@@ -11,11 +11,14 @@ import { normalizeMobile } from '../lib/mobile.js';
 import { getPlatformSetting, startSubscription, listPlans } from '../services/saasService.js';
 import { sendLifecycleEmail } from '../services/saasEmails.js';
 import { sendVerification, verificationRequired } from '../services/verifyEmailService.js';
+import { recordEvent, clientInfo } from '../services/eventService.js';
+import { notifyOps } from '../services/opsNotify.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-ups from this device, try later' } } });
 
 const schemaBody = z.object({
+  tz: z.string().max(64).optional(), attribution: z.object({ utm_source: z.string().max(100).optional(), utm_medium: z.string().max(100).optional(), utm_campaign: z.string().max(100).optional(), utm_content: z.string().max(100).optional(), fbclid: z.string().max(200).optional(), referrer: z.string().max(300).optional(), landing: z.string().max(300).optional() }).partial().optional(),
   adminName: z.string().min(2).max(200), email: z.string().email(), password: z.string().min(8).max(200),
   mobile: z.string().min(6).max(30).optional().nullable(), language: z.enum(['ar', 'en']).optional().default('ar'),
   companyName: z.string().max(200).optional().nullable(),        // optional: defaults to "<name> Car Wash"
@@ -93,6 +96,12 @@ router.post('/', limiter, wrap(async (req, res) => {
   if (needVerify) { await db.update(schema.users).set({ emailVerifiedAt: null }).where(eq(schema.users.id, admin.id)); sendVerification(admin.id).catch(() => {}); }
   sendLifecycleEmail(company.id, 'welcome').catch(() => {});
   await db.insert(schema.auditLogs).values({ companyId: company.id, userId: admin.id, actorType: 'user', action: 'auth.signup', entityType: 'company', entityId: company.id, ip: req.ip });
+  const attr = body.attribution || {}; const info = clientInfo(req, { tz: body.tz });
+  const source = [attr.utm_source, attr.utm_medium, attr.utm_campaign].filter(Boolean).join(' / ') || (attr.fbclid ? 'facebook' : (attr.referrer ? new URL(attr.referrer).hostname : 'direct'));
+  await db.update(schema.companies).set({ signupCountry: info.country, signupSource: source }).where(eq(schema.companies.id, company.id));
+  await recordEvent(req, company.id, 'signup', { email: admin.email, mobile: body.mobile || null, companyName, trialPlan: trialPlan?.name || null, verificationRequired: needVerify, source, ...attr }, { userId: admin.id, tz: body.tz });
+  await recordEvent(req, company.id, 'trial_started', { plan: trialPlan?.name || null }, { userId: admin.id, tz: body.tz });
+  notifyOps('signup', { companyId: company.id, userId: admin.id, info, source, attribution: attr }).catch(() => {});
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, admin.id), with: { role: true, staffCompounds: true } });
   res.status(201).json({
     token: signToken(user),

@@ -9,6 +9,7 @@ const updatedAt = () => ts('updated_at').defaultNow().notNull();
 
 // ───────────────────────── Tenancy & access ─────────────────────────
 export const companies = pgTable('companies', {
+  signupCountry: text('signup_country'), signupSource: text('signup_source'),
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 200 }).notNull(),
   nameAr: varchar('name_ar', { length: 200 }),
@@ -50,6 +51,7 @@ export const users = pgTable('users', {
   emailVerifiedAt: ts('email_verified_at'), // null = sign-up not confirmed yet (SaaS)
   dateJoined: date('date_joined'),
   lastLoginAt: ts('last_login_at'),
+  lastSeenAt: ts('last_seen_at'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [uniqueIndex('users_company_email').on(t.companyId, t.email)]);
@@ -538,6 +540,17 @@ export const saasEmails = pgTable('saas_emails', {
   ok: boolean('ok').default(true).notNull(),
   error: text('error'),
 }, (t) => [uniqueIndex('saas_emails_once').on(t.companyId, t.kind)]);
+
+export const companyEvents = pgTable('company_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  companyId: uuid('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  type: text('type').notNull(),
+  at: ts('at').notNull().defaultNow(),
+  ip: text('ip'), country: text('country'), city: text('city'),
+  userAgent: text('user_agent'), device: text('device'), lang: text('lang'), tz: text('tz'),
+  meta: jsonb('meta'),
+});
 
 export const emailVerifications = pgTable('email_verifications', {
   id: uuid('id').primaryKey().defaultRandom(),

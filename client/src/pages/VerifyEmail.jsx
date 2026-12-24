@@ -1,12 +1,14 @@
 // /verify-email/:token — confirms the sign-up email, then sends the user on.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MailCheck, MailWarning } from 'lucide-react';
+import { MailCheck, MailWarning, MessageCircle } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { Spinner } from '../components/ui.jsx';
 import Logo from '../components/Logo.jsx';
+import { useSaasState } from '../components/SaasShell.jsx';
+import { supportWaLink } from '../components/SupportFab.jsx';
 
 export default function VerifyEmail() {
   const { token } = useParams(); const { t } = useI18n(); const { user, refresh } = useAuth();
@@ -29,6 +31,14 @@ export default function VerifyEmail() {
 }
 
 /** Full-screen block shown inside the app while the admin's email is not confirmed. */
+// "Didn't get it? WhatsApp us" — shows only when the platform has a support number.
+function SupportLine() {
+  const { t, lang } = useI18n(); const { user, company } = useAuth(); const s = useSaasState();
+  const href = supportWaLink(s?.platform?.supportWhatsapp, lang === 'ar' ? `مرحباً، سجّلت للتو (${company?.name || ''} · ${company?.code || ''}) ولم يصلني بريد التفعيل على ${user?.email || ''}` : `Hi, I just signed up (${company?.name || ''} · ${company?.code || ''}) and did not receive the verification e-mail at ${user?.email || ''}`);
+  if (!href) return null;
+  return <a href={href} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:underline"><MessageCircle size={15} />{t('verify.needHelp')}</a>;
+}
+
 export function VerifyEmailGate({ email }) {
   const { t } = useI18n(); const { logout, refresh } = useAuth();
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(null);
@@ -42,6 +52,7 @@ export function VerifyEmailGate({ email }) {
         <h1 className="mt-3 text-xl font-semibold text-navy-900">{t('verify.title')}</h1>
         <p className="mt-2 text-sm text-slate-600">{t('verify.text', { email })}</p>
         <p className="mt-1 text-xs text-slate-400">{t('verify.spam')}</p>
+        <SupportLine />
         <div className="mt-5 flex flex-col gap-2">
           <button className="btn-primary w-full justify-center" disabled={busy} onClick={resend}>{busy ? <Spinner /> : null}{t('verify.resend')}</button>
           <button className="btn-secondary w-full justify-center" onClick={() => refresh?.()}>{t('verify.checkAgain')}</button>

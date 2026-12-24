@@ -7,12 +7,15 @@ import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { Field, Input, Spinner } from '../components/ui.jsx';
 import { PublicHeader, useLanding } from './Landing.jsx';
+import { pixelTrack } from '../lib/pixel.js';
+import { getAttribution, browserTz, captureAttribution } from '../lib/attribution.js';
 
 export default function Signup() {
   const { user, adopt } = useAuth(); const { t, lang } = useI18n(); const navigate = useNavigate();
   const data = useLanding();
   const [f, setF] = useState({ adminName: '', mobile: '', email: '', password: '', confirm: '', companyName: '' });
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [fieldErr, setFieldErr] = useState({});
+  useEffect(() => { captureAttribution(); }, []);
   const startedAt = useRef(Date.now()); const [hp, setHp] = useState(''); const [tsToken, setTsToken] = useState(''); const tsRef = useRef(null);
   const siteKey = data?.platform?.turnstileSiteKey;
   // Cloudflare Turnstile (only when the platform configured a site key)
@@ -27,7 +30,7 @@ export default function Signup() {
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError(null); setFieldErr({});
     try {
-      const { data: d } = await api.post('/signup', { adminName: f.adminName.trim(), email: f.email.trim(), mobile: f.mobile.trim() || null, password: f.password, companyName: f.companyName.trim() || null, language: lang, acceptTerms: true, website: hp, startedAt: startedAt.current, turnstileToken: tsToken || undefined });
+      const { data: d } = await api.post('/signup', { adminName: f.adminName.trim(), email: f.email.trim(), mobile: f.mobile.trim() || null, password: f.password, companyName: f.companyName.trim() || null, language: lang, acceptTerms: true, website: hp, startedAt: startedAt.current, turnstileToken: tsToken || undefined, tz: browserTz(), attribution: getAttribution() });
       pixelTrack('CompleteRegistration', { content_name: 'trial' }); adopt(d, true); navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err.details?.field) setFieldErr({ [err.details.field]: err.message }); else if (Array.isArray(err.details)) setFieldErr(Object.fromEntries(err.details.map((x) => [x.path, x.message]))); else setError(err.message);

@@ -10,6 +10,7 @@ import FlowDemo from '../components/FlowDemo.jsx';
 import Logo from '../components/Logo.jsx';
 import { HeroScene, MockSubscription, MockPhone, MockSms } from '../components/LandingArt.jsx';
 import { loadPixel, pixelPageView } from '../lib/pixel.js';
+import { captureAttribution } from '../lib/attribution.js';
 
 // Adds .is-in to every .la-reveal element as it scrolls into view (one-shot).
 function useReveal(ready) {
@@ -23,6 +24,7 @@ function useReveal(ready) {
 }
 
 export function useLanding() {
+  useEffect(() => { captureAttribution(); }, []);
   const [data, setData] = useState(null);
   useEffect(() => { api.get('/signup/landing').then((r) => setData(r.data)).catch(() => setData({ platform: {}, plans: [], tiers: [] })); }, []);
   useEffect(() => { if (data?.platform?.fbPixelId && !loadPixel(data.platform.fbPixelId)) pixelPageView(); }, [data?.platform?.fbPixelId, typeof window !== 'undefined' ? window.location.pathname : '']);

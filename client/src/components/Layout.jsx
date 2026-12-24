@@ -6,6 +6,7 @@ import { useI18n } from '../lib/i18n.jsx';
 import { api } from '../lib/api.js';
 import { fmtDateTime } from '../lib/format.js';
 import { SubscriptionBanner, BillingBlockModal, useSaasState } from './SaasShell.jsx';
+import SupportFab from './SupportFab.jsx';
 import { LogoMark } from './Logo.jsx';
 
 const NAV = [
@@ -154,6 +155,7 @@ export default function Layout() {
         <SubscriptionBanner />
         <main className="flex-1 px-4 sm:px-6 py-6 max-w-[1600px] w-full mx-auto"><Outlet /></main>
         <BillingBlockModal />
+        <SupportFab />
       </div>
     </div>
   );

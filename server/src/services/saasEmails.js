@@ -50,5 +50,8 @@ export async function runTrialEmails() {
   const soon = await db.execute(sql`SELECT company_id, trial_ends_at FROM company_subscriptions WHERE status = 'trial' AND trial_ends_at BETWEEN now() AND now() + interval '3 days'`).then((r) => r.rows || r);
   for (const row of soon) await sendLifecycleEmail(row.company_id, 'trial_ending', { days: Math.max(1, Math.ceil((new Date(row.trial_ends_at) - Date.now()) / 86400000)) });
   const ended = await db.execute(sql`SELECT company_id FROM company_subscriptions WHERE status = 'trial' AND trial_ends_at < now()`).then((r) => r.rows || r);
-  for (const row of ended) await sendLifecycleEmail(row.company_id, 'trial_ended');
+  for (const row of ended) {
+    const r = await sendLifecycleEmail(row.company_id, 'trial_ended');
+    if (!r?.skipped) await db.insert(schema.companyEvents).values({ companyId: row.company_id, type: 'trial_expired' }).catch(() => {});
+  }
 }

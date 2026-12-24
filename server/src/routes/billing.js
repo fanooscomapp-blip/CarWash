@@ -1,5 +1,6 @@
 // Tenant side of SaaS billing: current plan & usage, SMS wallet, price quote, orders (plan renewal / SMS bundle) paid by
 // InstaPay with a receipt and reviewed by the platform admin.
+import { recordEvent } from '../services/eventService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { and, eq, desc } from 'drizzle-orm';
@@ -20,7 +21,8 @@ const orderCode = () => 'BO-' + Date.now().toString(36).toUpperCase() + Math.ran
 router.get('/state', wrap(async (req, res) => {
   const st = await companyState(req.companyId);
   const wallet = st.saas ? await getWallet(req.companyId) : null;
-  res.json({ saas: st.saas, status: st.status, readOnly: st.readOnly, daysLeft: st.daysLeft, plan: st.plan ? { id: st.plan.id, name: st.plan.name, nameAr: st.plan.nameAr } : null, limits: st.limits, usage: st.usage, sms: wallet ? { total: wallet.total, plan: wallet.planBalance, purchased: wallet.purchased_balance ?? wallet.purchasedBalance } : null, isPlatformAdmin: !!req.user.isPlatformAdmin });
+  const platform = st.saas ? await getPlatformSetting('platform') : {};
+  res.json({ platform: { supportEmail: platform.supportEmail, supportPhone: platform.supportPhone, supportWhatsapp: platform.supportWhatsapp }, saas: st.saas, status: st.status, readOnly: st.readOnly, daysLeft: st.daysLeft, plan: st.plan ? { id: st.plan.id, name: st.plan.name, nameAr: st.plan.nameAr } : null, limits: st.limits, usage: st.usage, sms: wallet ? { total: wallet.total, plan: wallet.planBalance, purchased: wallet.purchased_balance ?? wallet.purchasedBalance } : null, isPlatformAdmin: !!req.user.isPlatformAdmin });
 }));
 
 // Everything the Billing page needs
@@ -80,6 +82,7 @@ router.post('/orders', requirePermission('settings.manage'), receiptUpload.singl
     smsQty: body.smsQty || null, unitPrice, amount: String(amount), currency: platform.currency || 'EGP', status: 'pending',
     receiptPath, reference: body.reference || null, note: body.note || null, createdBy: req.user.id,
   }).returning();
+  recordEvent(req, req.companyId, 'order_submitted', { type: row.type, amount: row.amount });
   await audit(req, { action: 'billing.order_create', entityType: 'billing_order', entityId: row.id, after: row });
   res.status(201).json(row);
 }));

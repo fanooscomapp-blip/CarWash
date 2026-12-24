@@ -1,3 +1,4 @@
+import { touchLastSeen } from '../services/eventService.js';
 import jwt from 'jsonwebtoken';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
@@ -22,6 +23,7 @@ export async function authenticate(req, _res, next) {
       with: { role: true, staffCompounds: true },
     });
     if (!user || !user.isActive) throw unauthorized('Account is inactive');
+    touchLastSeen(user.id);
     req.user = {
       id: user.id, companyId: user.companyId, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: !!user.emailVerifiedAt, emailVerifiedAt: user.emailVerifiedAt,
       roleId: user.roleId, roleName: user.role.name, permissions: user.role.permissions || [],

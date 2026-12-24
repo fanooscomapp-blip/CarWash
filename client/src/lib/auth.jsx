@@ -32,7 +32,8 @@ export function AuthProvider({ children }) {
     setState({ loading: false, user: data.user, company: data.company });
   };
   const login = async (email, password, remember = false) => {
-    const { data } = await api.post('/auth/login', { email, password, remember });
+    let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* ignore */ }
+    const { data } = await api.post('/auth/login', { email, password, remember, tz });
     adopt(data, remember);
     return data;
   };

@@ -1,7 +1,7 @@
 // SaaS operator console: overview, companies (plan / trial / credits / support access), plans, SMS pricing, orders, settings.
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, CreditCard, Layers, MessageSquare, Settings, LayoutDashboard, Plus, Trash2, Check, X, Eye, LogIn, Coins, Clock, Save, Send } from 'lucide-react';
+import { Building2, CreditCard, Layers, MessageSquare, Settings, LayoutDashboard, Plus, Trash2, Check, X, Eye, LogIn, Coins, Clock, Save, Send, Download, MailCheck, MailX, Globe, Activity } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useQuery } from '../lib/hooks.js';
@@ -64,25 +64,58 @@ function Companies() {
   const { t, lang } = useI18n(); const toast = useToast();
   const [search, setSearch] = useState(''); const [status, setStatus] = useState('');
   const { data, loading, error, reload } = useQuery(`/platform/companies?search=${encodeURIComponent(search)}&status=${status}`);
-  const [open, setOpen] = useState(null);
+  const [sp, setSp] = useSearchParams();
+  const [open, setOpenState] = useState(sp.get('company') || null);
+  const setOpen = (id) => { setOpenState(id); const n = new URLSearchParams(sp); if (id) n.set('company', id); else n.delete('company'); setSp(n, { replace: true }); };
+  const exportCsv = async () => { const r = await api.get('/platform/companies.csv', { responseType: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(r.data); a.download = `companies-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); };
   const columns = [
-    { key: 'name', header: t('platform.company'), render: (r) => <div><p className="font-medium text-slate-800">{r.name}</p><p className="text-xs text-slate-500 font-mono" dir="ltr">{r.code} · {r.owner_email}</p></div> },
+    { key: 'name', header: t('platform.company'), render: (r) => <div><p className="font-medium text-slate-800">{r.name}</p><p className="text-xs text-slate-500 font-mono" dir="ltr">{r.code} · {r.owner_email}</p>{r.signup_source && <p className="text-[11px] text-slate-400">{t('platform.source')}: {r.signup_source}</p>}</div> },
+    { key: 'where', header: t('platform.country'), render: (r) => <span className="whitespace-nowrap text-sm">{flag(r.signup_country)} {r.signup_country || '—'}</span> },
+    { key: 'verified', header: t('platform.emailCol'), render: (r) => r.email_verified_at ? <span className="inline-flex items-center gap-1 text-emerald-700 text-xs"><MailCheck size={14} />{fmtDate(r.email_verified_at, lang)}</span> : <span className="inline-flex items-center gap-1 text-amber-600 text-xs"><MailX size={14} />{t('platform.notVerified')}</span> },
     { key: 'status', header: t('common.status'), render: (r) => <StatusBadge status={r.status || 'unlimited'} label={t(`platform.status.${derived(r)}`)} /> },
     { key: 'plan', header: t('platform.plan'), render: (r) => r.plan_name || <span className="text-slate-400">{t('platform.selfHosted')}</span> },
     { key: 'ends', header: t('platform.ends'), render: (r) => r.status === 'trial' ? fmtDate(r.trial_ends_at, lang) : r.current_period_end ? fmtDate(r.current_period_end, lang) : '—' },
     { key: 'usage', header: t('platform.usage'), render: (r) => <span className="text-xs text-slate-600 whitespace-nowrap">{r.compounds} {t('nav.compounds')} · {r.vehicles} {t('nav.vehicles')} · {r.admins} {t('platform.admins')} · {r.staff} {t('nav.staff')}</span> },
     { key: 'sms', header: 'SMS', render: (r) => r.plan_balance == null ? '—' : <span className="whitespace-nowrap">{fmtNum(r.plan_balance + r.purchased_balance)} <span className="text-xs text-slate-400">({r.sms_30d}/30d)</span></span> },
-    { key: 'last', header: t('platform.lastLogin'), render: (r) => r.last_login_at ? fmtDate(r.last_login_at, lang) : '—' },
+    { key: 'last', header: t('platform.lastSeen'), render: (r) => <div className="text-xs whitespace-nowrap"><p>{r.last_seen_at || r.last_login_at ? fmtDateTime(r.last_seen_at || r.last_login_at, lang) : '—'}</p><p className="text-slate-400">{r.logins} {t('platform.logins')} · {r.milestones}/7 {t('platform.milestones')}</p></div> },
     { key: 'actions', header: '', render: (r) => <button className="btn-secondary text-xs" onClick={() => setOpen(r.id)}><Eye size={13} />{t('platform.manage')}</button> },
   ];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <SearchInput value={search} onChange={setSearch} placeholder={t('platform.searchCompany')} className="w-64" />
+        <button className="btn-secondary" onClick={exportCsv}><Download size={14} />CSV</button>
         <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-44"><option value="">{t('common.all')}</option>{['trial', 'active', 'past_due', 'suspended', 'cancelled', 'self_hosted'].map((s) => <option key={s} value={s}>{t(`platform.status.${s === 'self_hosted' ? 'unlimited' : s}`)}</option>)}</Select>
       </div>
       <DataTable columns={columns} rows={data || []} loading={loading} error={error} onRetry={reload} emptyTitle={t('common.noResults')} />
       {open && <CompanyModal id={open} onClose={() => { setOpen(null); reload(); }} toast={toast} />}
+    </div>
+  );
+}
+const flag = (cc) => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+const EVENT_ICON = { signup: '🆕', email_verified: '✅', verification_resent: '✉️', login: '🔑', login_failed: '⛔', password_reset_requested: '🔐', password_reset: '🔐', first_compound: '🏢', first_plan: '📦', first_staff: '🧑‍🔧', first_owner: '🚗', first_subscription: '📝', first_wash: '🫧', first_sms: '💬', trial_started: '🎁', trial_extended: '⏳', trial_expired: '⌛', subscription_activated: '💳', subscription_status: '⚙️', subscription_removed: '♾️', credits_added: '➕', order_submitted: '🧾', order_approved: '✔️', order_rejected: '✖️', impersonated: '👁️' };
+function ActivityLog({ events, t, lang }) {
+  const [all, setAll] = useState(false);
+  const list = all ? events : events.slice(0, 40);
+  const metaText = (e) => { const m = e.meta || {}; const parts = []; if (m.email) parts.push(m.email); if (m.source) parts.push(`${t('platform.source')}: ${m.source}`); if (m.plan) parts.push(m.plan); if (m.status) parts.push(m.status); if (m.amount != null) parts.push(`${m.amount}`); if (m.asUser) parts.push(m.asUser); if (m.by) parts.push(`${t('platform.by')} ${m.by}`); if (m.action) parts.push(m.action); if (m.backfilled) parts.push(t('platform.backfilled')); return parts.join(' · '); };
+  return (
+    <div className="card p-4">
+      <p className="text-xs font-semibold uppercase text-slate-400 mb-2 inline-flex items-center gap-1"><Activity size={13} />{t('platform.activity')} <span className="text-slate-300">({events.length})</span></p>
+      {events.length === 0 ? <p className="text-sm text-slate-400">—</p> : (
+        <ol className="divide-y divide-slate-100 max-h-[28rem] overflow-y-auto pe-1">
+          {list.map((e) => (
+            <li key={e.id} className="flex gap-3 py-2 text-sm">
+              <span className="text-base leading-6 w-6 text-center shrink-0">{EVENT_ICON[e.type] || '•'}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-slate-800">{t(`platform.events.${e.type}`)} <span className="text-xs font-normal text-slate-400 whitespace-nowrap">· {fmtDateTime(e.at, lang)}</span></p>
+                <p className="text-xs text-slate-500 truncate" dir="ltr">{[e.country && `${flag(e.country)} ${[e.city, e.country].filter(Boolean).join(', ')}`, e.ip, e.device, e.tz].filter(Boolean).join(' · ')}</p>
+                {metaText(e) && <p className="text-xs text-slate-500 truncate">{metaText(e)}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {events.length > 40 && !all && <button className="btn-ghost text-xs mt-2" onClick={() => setAll(true)}>{t('platform.showAll')} ({events.length})</button>}
     </div>
   );
 }
@@ -123,6 +156,18 @@ function CompanyModal({ id, onClose, toast }) {
               {['compounds', 'vehicles', 'admins', 'staff'].map((k) => <Row key={k} k={t(k === 'admins' ? 'platform.admins' : `nav.${k === 'staff' ? 'staff' : k}`)} v={`${fmtNum(data.usage[k])} / ${lim(data.limits[k], t)}`} />)}
             </div>
             <div className="card p-4">
+              <p className="text-xs font-semibold uppercase text-slate-400 mb-2 inline-flex items-center gap-1"><Globe size={13} />{t('platform.signupInfo')}</p>
+              {(() => { const su = data.events.find((e) => e.type === 'signup'); const ve = data.events.find((e) => e.type === 'email_verified') || (data.admins.find((a) => a.emailVerifiedAt) ? { at: data.admins.find((a) => a.emailVerifiedAt).emailVerifiedAt } : null); return (<>
+                <Row k={t('platform.registeredAt')} v={fmtDateTime(su?.at || data.company.createdAt, lang)} />
+                <Row k={t('platform.country')} v={su?.country ? `${flag(su.country)} ${[su.city, su.country].filter(Boolean).join(', ')}` : (data.company.signupCountry || '—')} />
+                <Row k={t('platform.source')} v={data.company.signupSource || su?.meta?.source || '—'} />
+                <Row k={t('platform.device')} v={<span className="text-xs" dir="ltr">{su?.device || '—'}</span>} />
+                {su?.tz && <Row k={t('platform.timezone')} v={<span dir="ltr">{su.tz}{su.lang ? ` · ${su.lang}` : ''}</span>} />}
+                <Row k={t('platform.emailCol')} v={ve ? <span className="text-emerald-700">{t('platform.verifiedAt')} {fmtDateTime(ve.at, lang)}</span> : <span className="text-amber-600">{t('platform.notVerified')}</span>} />
+                <Row k={t('platform.lastSeen')} v={data.admins.some((a) => a.lastSeenAt || a.lastLoginAt) ? fmtDateTime(data.admins.map((a) => a.lastSeenAt || a.lastLoginAt).filter(Boolean).sort().at(-1), lang) : '—'} />
+              </>); })()}
+            </div>
+            <div className="card p-4">
               <p className="text-xs font-semibold uppercase text-slate-400 mb-2">{t('platform.admins')}</p>
               {data.admins.map((a) => <p key={a.id} className="text-sm text-slate-700 truncate">{a.name} <span className="text-xs text-slate-400" dir="ltr">{a.email}</span></p>)}
               <button className="btn-secondary mt-3 text-xs" onClick={impersonate}><LogIn size={13} />{t('platform.supportAccess')}</button>
@@ -148,6 +193,7 @@ function CompanyModal({ id, onClose, toast }) {
                 <button className="btn-secondary" disabled={!form.credits || !!busy} onClick={() => act('credits', () => api.post(`/platform/companies/${id}/credits`, { amount: Number(form.credits), note: form.note }).then(() => setForm({ ...form, credits: '' })))}><Coins size={14} />{t('platform.apply')}</button>
               </div>
             </div>
+            <ActivityLog events={data.events || []} t={t} lang={lang} />
             <div className="grid md:grid-cols-2 gap-4">
               <div className="card p-4"><p className="text-xs font-semibold uppercase text-slate-400 mb-2">{t('platform.orders')}</p>{data.orders.length === 0 ? <p className="text-sm text-slate-400">—</p> : data.orders.slice(0, 8).map((o) => <Row key={o.id} k={`${o.orderCode} · ${o.type === 'plan' ? (o.plan?.name || t('platform.plan')) : `${o.smsQty} SMS`}`} v={<><span className="me-2">{fmtMoney(o.amount, o.currency, lang)}</span><StatusBadge status={o.status} label={t(`platform.orderStatus.${o.status}`)} /></>} />)}</div>
               <div className="card p-4"><p className="text-xs font-semibold uppercase text-slate-400 mb-2">{t('platform.ledger')}</p>{data.ledger.slice(0, 8).map((l) => <Row key={l.id} k={<span className="text-xs">{fmtDateTime(l.createdAt, lang)} · {t(`platform.ledgerKind.${l.kind}`)}</span>} v={<span className={l.amount < 0 ? 'text-red-600' : 'text-emerald-600'}>{l.amount > 0 ? '+' : ''}{fmtNum(l.amount)}</span>} />)}</div>
@@ -291,6 +337,7 @@ function PlatformSettings() {
         <Field label={t('platform.settings.name')}><Input value={p.name} onChange={(e) => upd('platform', { name: e.target.value })} /></Field>
         <Field label={t('platform.settings.nameAr')}><Input dir="rtl" value={p.nameAr || ''} onChange={(e) => upd('platform', { nameAr: e.target.value })} /></Field>
         <Field label={t('platform.settings.supportEmail')}><Input dir="ltr" value={p.supportEmail || ''} onChange={(e) => upd('platform', { supportEmail: e.target.value })} /></Field>
+        <Field label={t('platform.settings.notifyEmail')} hint={t('platform.settings.notifyEmailHint')}><Input dir="ltr" value={p.notifyEmail || ''} onChange={(e) => upd('platform', { notifyEmail: e.target.value })} /></Field>
         <Field label={t('platform.settings.supportPhone')}><Input dir="ltr" value={p.supportPhone || ''} onChange={(e) => upd('platform', { supportPhone: e.target.value })} /></Field>
         <Field label={t('platform.settings.supportWhatsapp')}><Input dir="ltr" value={p.supportWhatsapp || ''} onChange={(e) => upd('platform', { supportWhatsapp: e.target.value })} /></Field>
         <Field label={t('platform.settings.baseUrl')} hint={t('platform.settings.baseUrlHint')} className="sm:col-span-2"><Input dir="ltr" value={p.baseUrl || ''} onChange={(e) => upd('platform', { baseUrl: e.target.value.trim() })} placeholder="https://talentlinkservice.com" /></Field>

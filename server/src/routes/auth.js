@@ -11,6 +11,8 @@ import { sendEmail, emailConfigured } from '../services/emailService.js';
 import { getSetting } from '../services/settingsService.js';
 import { portalBaseUrl } from '../services/renewalLinkService.js';
 import { sendVerification, confirmVerification, isEffectivelyVerified } from '../services/verifyEmailService.js';
+import { recordEvent } from '../services/eventService.js';
+import { notifyOps } from '../services/opsNotify.js';
 import jwt from 'jsonwebtoken';
 import { config } from '../lib/config.js';
 import crypto from 'node:crypto';
@@ -23,17 +25,18 @@ const accountLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standard
   keyGenerator: (req) => `acct:${String(req.body?.email || '').toLowerCase().trim()}`, skip: (req) => !req.body?.email,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts for this account, try again in 15 minutes' } } });
 
-const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), remember: z.boolean().optional().default(false) });
+const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), remember: z.boolean().optional().default(false), tz: z.string().max(64).optional() });
 
 router.post('/login', loginLimiter, accountLimiter, wrap(async (req, res) => {
   const { email, password, remember } = loginSchema.parse(req.body);
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, email.toLowerCase()), with: { role: true, staffCompounds: true } });
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw unauthorized('Invalid email or password');
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) { if (user) recordEvent(req, user.companyId, 'login_failed', { email: user.email }, { userId: user.id }); throw unauthorized('Invalid email or password'); }
   if (!user.isActive) throw unauthorized('Account is inactive');
   await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, user.companyId) });
   req.companyId = user.companyId; req.user = { id: user.id };
   await audit(req, { action: 'auth.login', entityType: 'user', entityId: user.id });
+  recordEvent(req, user.companyId, 'login', { remember: !!remember }, { userId: user.id });
   res.json({
     token: remember ? jwt.sign({ sub: user.id, cid: user.companyId, type: user.userType }, config.jwtSecret, { expiresIn: '30d' }) : signToken(user),
     user: { id: user.id, name: user.name, email: user.email, userType: user.userType, isPlatformAdmin: !!user.isPlatformAdmin, emailVerified: await isEffectivelyVerified(user), role: user.role.name, permissions: user.role.permissions, compoundIds: user.staffCompounds.map((s) => s.compoundId) },
@@ -71,6 +74,7 @@ router.post('/forgot', forgotLimiter, wrap(async (req, res) => {
   const token = crypto.randomBytes(32).toString('base64url');
   await db.insert(schema.passwordResets).values({ userId: user.id, codeHash: hashToken(token), expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
   const link = `${await portalBaseUrl(user.companyId)}/reset-password/${token}`;
+  recordEvent(req, user.companyId, 'password_reset_requested', null, { userId: user.id });
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, user.companyId) });
   const brand = (lang === 'ar' && company?.nameAr) || company?.name || 'Car Wash Management';
   const subject = lang === 'ar' ? `${brand} — إعادة تعيين كلمة المرور` : `${brand} — Password reset`;
@@ -117,6 +121,7 @@ router.post('/reset', resetLimiter, wrap(async (req, res) => {
   await db.update(schema.users).set({ passwordHash: await bcrypt.hash(newPassword, 10), updatedAt: new Date(), lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   req.companyId = user.companyId; req.user = { id: user.id };
   await audit(req, { action: 'auth.reset_password', entityType: 'user', entityId: user.id });
+  recordEvent(req, user.companyId, 'password_reset', null, { userId: user.id });
   const company = await db.query.companies.findFirst({ where: eq(schema.companies.id, user.companyId) });
   res.json({
     ok: true, token: signToken(user),
@@ -128,11 +133,13 @@ router.post('/reset', resetLimiter, wrap(async (req, res) => {
 // Sign-up email verification
 router.get('/verify-email/:token', resetLimiter, wrap(async (req, res) => {
   const user = await confirmVerification(req.params.token);
+  if (user) { recordEvent(req, user.companyId, 'email_verified', null, { userId: user.id }); notifyOps('email_verified', { companyId: user.companyId, userId: user.id }).catch(() => {}); }
   if (!user) throw validationFailed('This verification link is invalid or has expired');
   res.json({ ok: true, email: user.email });
 }));
 router.post('/resend-verification', authenticate, resetLimiter, wrap(async (req, res) => {
   const r = await sendVerification(req.user.id);
+  if (r?.sent !== false) recordEvent(req, req.companyId, 'verification_resent');
   if (r.error === 'COOLDOWN') throw new AppError(429, 'COOLDOWN', 'Please wait a minute before requesting another email');
   res.json({ ok: !!r.ok, skipped: !!r.skipped, error: r.ok ? undefined : r.error });
 }));

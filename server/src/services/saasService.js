@@ -21,6 +21,7 @@ export const PLATFORM_DEFAULTS = {
     graceDays: 7,          // past_due → suspended after this many days
     turnstileSiteKey: '', turnstileSecret: '', // optional Cloudflare Turnstile on the sign-up form
     fbPixelId: '4150775848560040', // Meta (Facebook) Pixel, loaded on the public marketing pages only
+    notifyEmail: '', // operator inbox for sign-up / verification notifications (falls back to supportEmail)
     lowSmsPercent: 20,     // low-balance alert threshold (% of monthly plan credits, min 10 credits)
     payment: { method: 'instapay', instapayAddress: '', instapayName: '', instapayLink: '', instructions: '', instructionsAr: '' },
     terms: '', termsAr: '', privacy: '', privacyAr: '',
@@ -260,6 +261,7 @@ export async function sweepSubscriptions() {
   const platform = await getPlatformSetting('platform');
   const r = rows(await db.execute(sql`UPDATE company_subscriptions SET status = 'suspended', updated_at = now()
     WHERE status IN ('active','past_due') AND current_period_end IS NOT NULL AND current_period_end < now() - (${platform.graceDays || 7} || ' days')::interval RETURNING company_id`));
+  for (const x of r) await db.insert(schema.companyEvents).values({ companyId: x.company_id, type: 'subscription_status', meta: { status: 'suspended', auto: true } }).catch(() => {});
   const p = rows(await db.execute(sql`UPDATE company_subscriptions SET status = 'past_due', updated_at = now()
     WHERE status = 'active' AND current_period_end IS NOT NULL AND current_period_end < now() RETURNING company_id`));
   return { suspended: r.length, pastDue: p.length };
